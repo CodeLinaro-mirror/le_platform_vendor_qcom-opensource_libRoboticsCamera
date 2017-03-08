@@ -1,0 +1,549 @@
+/* Copyright (c) 2015, The Linux Foundataion. All rights reserved.
+ *
+ * Redistribution and use in source and binary forms, with or without
+ * modification, are permitted provided that the following conditions are
+ * met:
+ *     * Redistributions of source code must retain the above copyright
+ *       notice, this list of conditions and the following disclaimer.
+ *     * Redistributions in binary form must reproduce the above
+ *       copyright notice, this list of conditions and the following
+ *       disclaimer in the documentation and/or other materials provided
+ *       with the distribution.
+ *     * Neither the name of The Linux Foundation nor the names of its
+ *       contributors may be used to endorse or promote products derived
+ *       from this software without specific prior written permission.
+ *
+ * THIS SOFTWARE IS PROVIDED "AS IS" AND ANY EXPRESS OR IMPLIED
+ * WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF
+ * MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NON-INFRINGEMENT
+ * ARE DISCLAIMED.  IN NO EVENT SHALL THE COPYRIGHT OWNER OR CONTRIBUTORS
+ * BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR
+ * CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF
+ * SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR
+ * BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY,
+ * WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE
+ * OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN
+ * IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+ *
+ */
+
+#include <camera/CameraParameters.h>
+#include "camera_parameters.h"
+#include "camera_log.h"
+#include "qmmf_camera.h"
+
+#include <string>
+#include <vector>
+#include <cstdlib>
+#include <errno.h>
+#include <sstream>
+
+using namespace std;
+using namespace android;
+
+namespace camera
+{
+
+static const int VALUE_SIZE_MAX = 32;
+
+ 
+/* helper function to cast the private params to CameraParameters */
+inline static QMMFCameraParams* params_cast(void *priv)
+{
+    return static_cast<QMMFCameraParams*> (priv);
+}
+
+/* writes serialized version of parameters to ostream object
+   provided by the caller*/
+int CameraParams::writeObject(std::ostream& ps) const
+
+{
+    //ps << params_cast(priv_)->flatten().string();
+    return 0;
+}
+
+CameraParams::CameraParams()
+{
+    priv_ = NULL;
+}
+
+int CameraParams::init(ICameraDevice* device)
+{
+    int rc = EXIT_SUCCESS;
+	if (device == NULL) {
+		CAM_ERR("%s:%d Error : NULL device provided ",__func__,__LINE__);
+		rc = EXIT_FAILURE;
+		goto bail;
+	}
+	priv_ = device->getParameters();
+	if (priv_  == NULL) {
+	 CAM_ERR("%s:%d Error : Params init failed ",__func__,__LINE__);
+	 rc = EXIT_FAILURE;
+	 goto bail;
+	}
+
+    device_ = device;
+bail:
+   return rc;
+}
+
+CameraParams::~CameraParams()
+{
+    
+}
+
+vector<ImageSize> CameraParams::getSupportedPreviewSizes() const
+{
+	vector<ImageSize> imgSizes;
+	uint32_t width,height;
+	camera_metadata_entry_t entry;
+
+	params_cast(priv_)->mutexLock();
+	if ((params_cast(priv_)->static_default_meta_info.exists(ANDROID_SCALER_AVAILABLE_PROCESSED_SIZES))){
+		entry = params_cast(priv_)->static_default_meta_info.find(ANDROID_SCALER_AVAILABLE_PROCESSED_SIZES);
+		CAM_DBG("%s:%d ANDROID_SCALER_AVAILABLE_PROCESSED_SIZES count = %d",__func__,__LINE__,entry.count);
+		for (uint32_t i = 0 ; i < entry.count; i += 2) {
+			width = entry.data.i32[i+0];
+			height = entry.data.i32[i+1];
+			imgSizes.emplace_back(width,height);
+			CAM_DBG("Preview Sizes : %d x %d",width ,height);
+		}
+	}else{
+		CAM_ERR("%s:%d ANDROID_SCALER_AVAILABLE_PROCESSED_SIZES does not exist",__func__,__LINE__);
+	}
+	params_cast(priv_)->mutexUnlock();
+	return imgSizes;
+}
+
+void CameraParams::setPreviewSize(const ImageSize& size)
+{
+    params_cast(priv_)->mutexLock();
+    params_cast(priv_)->track_params_ptr[CAMERA_QMMF_TRACK_PREVIEW]->width = size.width;
+    params_cast(priv_)->track_params_ptr[CAMERA_QMMF_TRACK_PREVIEW]->height = size.height;
+    params_cast(priv_)->mutexUnlock();
+
+}
+
+ImageSize CameraParams::getPreviewSize() const
+{
+    ImageSize size;
+    return size;
+}
+
+
+vector<ImageSize> CameraParams::getSupportedVideoSizes() const
+{
+	vector<ImageSize> imgSizes;
+	uint32_t width,height;
+	camera_metadata_entry_t entry;
+
+	params_cast(priv_)->mutexLock();
+	if ((params_cast(priv_)->static_default_meta_info.exists(ANDROID_SCALER_AVAILABLE_PROCESSED_SIZES))){
+		entry = params_cast(priv_)->static_default_meta_info.find(ANDROID_SCALER_AVAILABLE_PROCESSED_SIZES);
+		CAM_DBG("%s:%d ANDROID_SCALER_AVAILABLE_PROCESSED_SIZES count = %d",__func__,__LINE__,entry.count);
+		for (uint32_t i = 0 ; i < entry.count; i += 2) {
+			width = entry.data.i32[i+0];
+			height = entry.data.i32[i+1];
+			imgSizes.emplace_back(width,height);
+			CAM_DBG("Preview Sizes : %d x %d \n",width ,height);
+		}
+	}else{
+		CAM_ERR("%s:%d ANDROID_SCALER_AVAILABLE_PROCESSED_SIZES does not exist",__func__,__LINE__);
+	}
+	params_cast(priv_)->mutexUnlock();
+	return imgSizes;
+}
+
+void CameraParams::setVideoSize(const ImageSize& size)
+{
+	params_cast(priv_)->mutexLock();
+    params_cast(priv_)->track_params_ptr[CAMERA_QMMF_TRACK_VIDEO]->width = size.width;
+    params_cast(priv_)->track_params_ptr[CAMERA_QMMF_TRACK_VIDEO]->height = size.height;
+    params_cast(priv_)->mutexUnlock();
+}
+
+ImageSize CameraParams::getVideoSize() const
+{
+    ImageSize size;
+    return size;
+}
+
+vector<ImageSize> CameraParams::getSupportedPictureSizes() const
+{
+	vector<ImageSize> imgSizes;
+	uint32_t width,height;
+	camera_metadata_entry_t entry;
+
+	params_cast(priv_)->mutexLock();
+	if ((params_cast(priv_)->static_default_meta_info.exists(ANDROID_SCALER_AVAILABLE_PROCESSED_SIZES))){
+		entry = params_cast(priv_)->static_default_meta_info.find(ANDROID_SCALER_AVAILABLE_PROCESSED_SIZES);
+		CAM_DBG("%s:%d ANDROID_SCALER_AVAILABLE_PROCESSED_SIZES count = %d ",__func__,__LINE__,entry.count);
+		for (uint32_t i = 0 ; i < entry.count; i += 2) {
+			width = entry.data.i32[i+0];
+			height = entry.data.i32[i+1];
+			imgSizes.emplace_back(width,height);
+			CAM_DBG("Preview Sizes : %d x %d \n",width ,height);
+		}
+	}else{
+		CAM_ERR("%s:%d ANDROID_SCALER_AVAILABLE_PROCESSED_SIZES does not exist",__func__,__LINE__);
+	}
+	params_cast(priv_)->mutexUnlock();
+	return imgSizes;
+}
+
+void CameraParams::setPictureSize(const ImageSize& size)
+{
+    return;
+}
+
+ImageSize CameraParams::getPictureSize() const
+{
+    ImageSize size;
+    return size;
+}
+
+int CameraParams::commit()
+{
+    /* set the current state of paramters in camera device */
+    return device_->setParameters(*this);
+}
+
+string CameraParams::get(const string& key) const
+{
+    string str;
+    return str;
+}
+
+void CameraParams::set(const string& key, const string& value)
+{
+    return;
+}
+
+std::map<camera_metadata_enum_android_control_af_mode,std::string> camAFModeEnum2StringMap = 
+{
+	{ANDROID_CONTROL_AF_MODE_OFF, "off" },
+    {ANDROID_CONTROL_AF_MODE_AUTO, "auto" },
+    {ANDROID_CONTROL_AF_MODE_MACRO, "macro" },
+    {ANDROID_CONTROL_AF_MODE_CONTINUOUS_VIDEO, "continuous-video" } ,
+    {ANDROID_CONTROL_AF_MODE_CONTINUOUS_PICTURE, "continuous-picture" },
+    {ANDROID_CONTROL_AF_MODE_EDOF, "edof" }
+};
+
+std::map<std::string,camera_metadata_enum_android_control_af_mode> camString2AFModeEnumMap = 
+{
+	{"off", ANDROID_CONTROL_AF_MODE_OFF },
+    {"auto" , ANDROID_CONTROL_AF_MODE_AUTO},
+    {"macro" , ANDROID_CONTROL_AF_MODE_MACRO},
+    {"continuous-video" , ANDROID_CONTROL_AF_MODE_CONTINUOUS_VIDEO,  } ,
+    {"continuous-picture" , ANDROID_CONTROL_AF_MODE_CONTINUOUS_PICTURE},
+    {"edof" , ANDROID_CONTROL_AF_MODE_EDOF}
+};
+
+vector<string> CameraParams::getSupportedFocusModes() const
+{
+    vector<string> focusModes;
+
+	params_cast(priv_)->mutexLock();
+	camera_metadata_entry_t entry;
+	if (params_cast(priv_)->static_default_meta_info.exists(ANDROID_CONTROL_AF_AVAILABLE_MODES)) {
+	   entry = params_cast(priv_)->static_default_meta_info.find(ANDROID_CONTROL_AF_AVAILABLE_MODES);
+	   for (uint32_t i = 0 ; i < entry.count; i++) {
+		 auto it = camAFModeEnum2StringMap.find(static_cast<camera_metadata_enum_android_control_af_mode>(entry.data.u8[i]));
+		 if (it!=camAFModeEnum2StringMap.end()) {
+			 focusModes.emplace_back(it->second);
+		 }else{
+			 CAM_ERR("%s:%d Focus mode %d currently not supported.",__func__,__LINE__,entry.data.u8[i]);
+		 }
+	   }
+	 }else{
+	   CAM_ERR("%s:%d ANDROID_CONTROL_AF_AVAILABLE_MODES does not exist",__func__,__LINE__);
+	}
+	params_cast(priv_)->mutexUnlock();
+    return focusModes;
+}
+
+string CameraParams::getFocusMode() const
+{
+    string str;
+	camera_metadata_enum_android_control_af_mode af_mode;
+
+      params_cast(priv_)->mutexLock();
+	 /* Can do some camera params initialization here */
+	 if ( (params_cast(priv_)->static_session_meta_info.exists(ANDROID_CONTROL_AF_MODE)) ){
+	   af_mode = static_cast<camera_metadata_enum_android_control_af_mode>(params_cast(priv_)->static_session_meta_info.find(ANDROID_CONTROL_AF_MODE).data.u8[0]);
+	   	auto it = camAFModeEnum2StringMap.find(af_mode);
+		if (it != camAFModeEnum2StringMap.end()) {
+			str = it->second;
+			CAM_DBG("%s:%s:%d Get focus mode : %d - %s   \n",TAG,__func__,__LINE__,af_mode,str.c_str());
+		}else{
+			CAM_ERR("%s:%d Unknown focus mode: %d \n",__func__,__LINE__,af_mode);
+		}
+	 }
+	 params_cast(priv_)->mutexUnlock();
+    return str;
+}
+
+void CameraParams::setFocusMode(const string& value)
+{
+	uint8_t af_mode;
+	auto it = camString2AFModeEnumMap.find(value);
+	if (it != camString2AFModeEnumMap.end()) {
+		af_mode = it->second;
+		params_cast(priv_)->mutexLock();
+		/* Can do some camera params initialization here */
+		if ( (params_cast(priv_)->static_session_meta_info.exists(ANDROID_CONTROL_AF_MODE)) ){
+		  //af_mode = params_cast(priv_)->static_session_meta_info.find(ANDROID_CONTROL_AF_MODE).data.u8[0];
+		  params_cast(priv_)->static_session_meta_info.update(ANDROID_CONTROL_AF_MODE, &af_mode, 1);
+		  CAM_INFO("%s:%s:%d Set  auto focus mode : %d - %s \n",TAG,__func__,__LINE__,af_mode,value.c_str());
+		  params_cast(priv_)->static_session_meta_info_updated_flag = true;
+		}
+		params_cast(priv_)->mutexUnlock();
+	}else{
+		CAM_ERR("%s:%d Invalid Focus mode: %s \n",__func__,__LINE__, value.c_str());
+	}
+	return;
+}
+
+vector<string> CameraParams::getSupportedWhiteBalance() const
+{
+    vector<string> string_vector_temp;
+    return string_vector_temp;
+}
+
+string CameraParams::getWhiteBalance() const
+{
+    string str;
+    return str;
+}
+
+void CameraParams::setWhiteBalance(const string& value)
+{
+    return;
+}
+
+vector<string> CameraParams::getSupportedISO() const
+{
+    vector<string> string_vector_temp;
+    return string_vector_temp;
+}
+
+string CameraParams::getISO() const
+{
+    string str;
+    return str;
+}
+
+void CameraParams::setISO(const string& value)
+{
+    return;
+}
+
+Range CameraParams::getSupportedSharpness() const
+{
+    Range range;
+    return range;
+}
+
+int CameraParams::getSharpness() const
+{
+    return 1;
+}
+
+void CameraParams::setSharpness(int value)
+{
+    //char valStr[VALUE_SIZE_MAX];
+}
+
+Range CameraParams::getSupportedBrightness() const
+{
+    Range range;
+    return range;
+}
+
+int CameraParams::getBrightness() const
+{
+    return 1;
+
+}
+
+void CameraParams::setBrightness(int value)
+{
+}
+
+Range CameraParams::getSupportedContrast() const
+{
+    Range range;
+    return range;
+}
+
+int CameraParams::getContrast() const
+{
+    return 1;
+}
+
+void CameraParams::setContrast(int value)
+{
+}
+
+std::vector<Range> CameraParams::getSupportedPreviewFpsRanges() const
+{
+    std::vector<Range> ranges;
+    return ranges;
+}
+
+Range CameraParams::getPreviewFpsRange() const
+{
+    Range range;
+    return range;
+}
+
+void CameraParams::setPreviewFpsRange(const Range& value)
+{
+    //char valueStr[VALUE_SIZE_MAX];
+}
+
+std::vector<VideoFPS> CameraParams::getSupportedVideoFps() const
+{
+    vector<VideoFPS> values;
+    return values;
+}
+
+VideoFPS CameraParams::getVideoFPS() const
+{
+    VideoFPS tempReturn = VIDEO_FPS_1X;
+    return tempReturn;
+}
+
+void CameraParams::setVideoFPS(VideoFPS value)
+{
+}
+
+string CameraParams::toString() const
+{
+    string tempReturn;
+    return tempReturn;
+}
+
+vector<string> CameraParams::getSupportedPreviewFormats() const
+{
+    vector<string> tempReturn;
+    return tempReturn;
+}
+
+string CameraParams::getPreviewFormat() const
+{
+    string str;
+    return str;
+}
+
+void CameraParams::setPreviewFormat(const string& value)
+{
+	params_cast(priv_)->mutexLock();
+	if (FORMAT_RAW10 == value) {
+		params_cast(priv_)->track_params_ptr[CAMERA_QMMF_TRACK_PREVIEW]->format_type = qmmf::VideoFormat::kBayerRDI;
+	} else if (FORMAT_NV12_VENUS == value) {
+		params_cast(priv_)->track_params_ptr[CAMERA_QMMF_TRACK_PREVIEW]->format_type = qmmf::VideoFormat::kYUV;
+	} else{
+		CAM_ERR("%s:%d Error : unsupport format \n",__func__,__LINE__);
+		assert(1);
+	}
+	params_cast(priv_)->mutexUnlock();
+}
+
+void CameraParams::setManualExposure(int value)
+{
+    static uint8_t aeMode;
+    static int64_t exposure_time;
+
+	params_cast(priv_)->mutexLock();
+    /* Can do some camera params initialization here */
+    if ( (params_cast(priv_)->static_session_meta_info.exists(ANDROID_CONTROL_AE_MODE)) && 
+         (params_cast(priv_)->static_session_meta_info.exists(ANDROID_SENSOR_EXPOSURE_TIME))
+        ) {
+          aeMode = params_cast(priv_)->static_session_meta_info.find(ANDROID_CONTROL_AE_MODE).data.u8[0];
+          exposure_time = params_cast(priv_)->static_session_meta_info.find(ANDROID_SENSOR_EXPOSURE_TIME).data.i64[0];
+
+          aeMode = 0;
+          exposure_time = static_cast<int64_t>(value);
+
+          params_cast(priv_)->static_session_meta_info.update(ANDROID_CONTROL_AE_MODE, &aeMode, 1);
+          params_cast(priv_)->static_session_meta_info.update(ANDROID_SENSOR_EXPOSURE_TIME, &exposure_time, 1);
+          CAM_INFO("%s:%s:%d Set manual exposure : %lld   ",TAG,__func__,__LINE__,exposure_time);
+		  params_cast(priv_)->static_session_meta_info_updated_flag = true;
+    }else{
+       CAM_ERR("%s:%s:%d Failed enabling manual exposure\n", TAG, __func__,__LINE__);
+    }
+	params_cast(priv_)->mutexUnlock();
+}
+
+void CameraParams::setManualGain(int value)
+{
+    static uint8_t aeMode;
+    static int32_t sensitivity;
+
+	params_cast(priv_)->mutexLock();
+	/* Can do some camera params initialization here */
+    if ( (params_cast(priv_)->static_session_meta_info.exists(ANDROID_CONTROL_AE_MODE)) && 
+       (params_cast(priv_)->static_session_meta_info.exists(ANDROID_SENSOR_SENSITIVITY))
+      ) {
+        aeMode = params_cast(priv_)->static_session_meta_info.find(ANDROID_CONTROL_AE_MODE).data.u8[0];
+        sensitivity = params_cast(priv_)->static_session_meta_info.find(ANDROID_SENSOR_SENSITIVITY).data.i32[0];
+
+        aeMode = 0;
+        sensitivity = static_cast<int32_t>(value) ; 
+        
+        params_cast(priv_)->static_session_meta_info.update(ANDROID_CONTROL_AE_MODE, &aeMode, 1);
+        params_cast(priv_)->static_session_meta_info.update(ANDROID_SENSOR_SENSITIVITY, &sensitivity, 1);
+        CAM_INFO("%s:%s:%d Set manual gain : %d   ",TAG,__func__,__LINE__,sensitivity);
+
+		params_cast(priv_)->static_session_meta_info_updated_flag = true;
+
+  }else{
+     CAM_ERR("%s:%s:%d Failed enabling manual gain \n", TAG, __func__,__LINE__);
+  }
+  params_cast(priv_)->mutexUnlock();
+}
+
+void CameraParams::setVerticalFlip(bool value)
+{
+}
+
+void CameraParams::setHorizontalMirror(bool value)
+{
+}
+
+void CameraParams::setStatsLoggingMask(int value)
+{
+}
+
+uint64_t CameraParams::getFrameExposureTime(ICameraFrame* frame)
+{
+
+   CameraMetadata *result = static_cast<qmmfCameraFrame *>(frame)->getFrameInfoMetadataPtr();
+
+    auto entry = result->find(ANDROID_SENSOR_EXPOSURE_TIME);
+    if (0 < entry.count) {
+        return *entry.data.i64;
+    }else{
+		CAM_ERR("%s:%d ANDROID_SENSOR_EXPOSURE_TIME does not exist \n",__func__,__LINE__);
+      	return 0;
+    }
+}
+
+int32_t CameraParams::getFrameGainValue(ICameraFrame* frame)
+{
+
+   CameraMetadata *result = static_cast<qmmfCameraFrame *>(frame)->getFrameInfoMetadataPtr();
+
+    auto entry = result->find(ANDROID_SENSOR_SENSITIVITY);
+    if (0 < entry.count) {
+        return static_cast<int32_t>(*entry.data.i32);
+    }else{
+		CAM_ERR("%s:%d ANDROID_SENSOR_SENSITIVITY does not exist \n",__func__,__LINE__);
+      	return 0;
+    }
+}
+
+
+} /* namespace camera */
+
