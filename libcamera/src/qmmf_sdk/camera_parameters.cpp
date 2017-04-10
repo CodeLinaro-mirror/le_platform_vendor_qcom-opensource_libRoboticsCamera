@@ -193,6 +193,10 @@ vector<ImageSize> CameraParams::getSupportedPictureSizes() const
 
 void CameraParams::setPictureSize(const ImageSize& size)
 {
+	params_cast(priv_)->mutexLock();
+    params_cast(priv_)->snapshot_image_param.width = size.width;
+    params_cast(priv_)->snapshot_image_param.height = size.height;
+    params_cast(priv_)->mutexUnlock();
     return;
 }
 
@@ -388,23 +392,74 @@ void CameraParams::setContrast(int value)
 std::vector<Range> CameraParams::getSupportedPreviewFpsRanges() const
 {
     std::vector<Range> ranges;
+
+    camera_metadata_entry_t entry;
+	 params_cast(priv_)->mutexLock();
+	 if ((params_cast(priv_)->static_default_meta_info.exists(ANDROID_CONTROL_AE_AVAILABLE_TARGET_FPS_RANGES))){
+		 entry = params_cast(priv_)->static_default_meta_info.find(ANDROID_CONTROL_AE_AVAILABLE_TARGET_FPS_RANGES);
+		 CAM_DBG("%s:%d ANDROID_CONTROL_AE_AVAILABLE_TARGET_FPS_RANGES count = %d ",__func__,__LINE__,entry.count);
+	     for (size_t i = 0 ; i < entry.count; i += 2) {
+	      CAM_DBG("%s:%d fps range = %d %d ",__func__,__LINE__,entry.data.i32[i], entry.data.i32[i+1]);
+		  /* Multiply FPS * 1000 for backward compatibility of HAL1 */
+		  ranges.push_back(Range((entry.data.i32[i]*1000),(entry.data.i32[i+1]*1000),1));
+		 }
+     }else{
+		 CAM_ERR("%s:%d ANDROID_CONTROL_AE_AVAILABLE_TARGET_FPS_RANGES does not exist",__func__,__LINE__);
+	 }
+	 params_cast(priv_)->mutexUnlock();
     return ranges;
 }
 
 Range CameraParams::getPreviewFpsRange() const
 {
     Range range;
+    camera_metadata_entry_t entry;
+	params_cast(priv_)->mutexLock();
+	if ((params_cast(priv_)->static_default_meta_info.exists(ANDROID_CONTROL_AE_TARGET_FPS_RANGE))){
+	 entry = params_cast(priv_)->static_default_meta_info.find(ANDROID_CONTROL_AE_TARGET_FPS_RANGE);
+	 CAM_DBG("%s:%d ANDROID_CONTROL_AE_TARGET_FPS_RANGE count = %d ",__func__,__LINE__,entry.count);
+	 if (entry.count >= 2) {
+		 range.min = entry.data.i32[0] * 1000;   /* Multiply FPS * 1000 for backward compatibility of HAL1 */
+		 range.max = entry.data.i32[0+1] * 1000;
+		 range.step = 1;
+	 }else{
+		 CAM_ERR("%s:%d Error - Invalid FPS range",__func__,__LINE__);
+	 }
+	}else{
+	  CAM_ERR("%s:%d ANDROID_CONTROL_AE_TARGET_FPS_RANGE does not exist",__func__,__LINE__);
+	}
+	params_cast(priv_)->mutexUnlock();
     return range;
 }
 
 void CameraParams::setPreviewFpsRange(const Range& value)
 {
-    //char valueStr[VALUE_SIZE_MAX];
+    camera_metadata_entry_t entry;
+	params_cast(priv_)->mutexLock();
+	if ((params_cast(priv_)->static_default_meta_info.exists(ANDROID_CONTROL_AE_AVAILABLE_TARGET_FPS_RANGES))){
+		entry = params_cast(priv_)->static_default_meta_info.find(ANDROID_CONTROL_AE_AVAILABLE_TARGET_FPS_RANGES);
+		CAM_DBG("%s:%d ANDROID_CONTROL_AE_AVAILABLE_TARGET_FPS_RANGES count = %d ",__func__,__LINE__,entry.count);
+		size_t i;
+		for ( i = 0 ; i < entry.count; i += 2) {
+		  if (value.min == entry.data.i32[i] && value.max == entry.data.i32[i+1]){
+			  params_cast(priv_)->track_params_ptr[CAMERA_QMMF_TRACK_PREVIEW]->frame_rate = value.max;
+			  CAM_DBG("%s:%d Setting  fps range = %d %d ",__func__,__LINE__,entry.data.i32[i], entry.data.i32[i+1]);
+			  break;
+		  }
+		}
+		if (i >= entry.count) {
+			CAM_ERR("%s:%d Error: Invalid preview range provided ",__func__,__LINE__);
+		}
+	} else {
+		CAM_ERR("%s:%d ANDROID_CONTROL_AE_AVAILABLE_TARGET_FPS_RANGES does not exist",__func__,__LINE__);
+	}
+	params_cast(priv_)->mutexUnlock();
 }
 
 std::vector<VideoFPS> CameraParams::getSupportedVideoFps() const
 {
     vector<VideoFPS> values;
+	values.push_back(VIDEO_FPS_1X);
     return values;
 }
 
@@ -439,10 +494,28 @@ string CameraParams::getPreviewFormat() const
 void CameraParams::setPreviewFormat(const string& value)
 {
 	params_cast(priv_)->mutexLock();
-	if (FORMAT_RAW10 == value) {
-		params_cast(priv_)->track_params_ptr[CAMERA_QMMF_TRACK_PREVIEW]->format_type = qmmf::VideoFormat::kBayerRDI;
+	if (FORMAT_RAW12 == value) {
+		params_cast(priv_)->track_params_ptr[CAMERA_QMMF_TRACK_PREVIEW]->format_type = VideoFormat::kBayerRDI12BIT;
+	} else if (FORMAT_RAW10 == value) {
+		params_cast(priv_)->track_params_ptr[CAMERA_QMMF_TRACK_PREVIEW]->format_type = VideoFormat::kBayerRDI10BIT;
 	} else if (FORMAT_NV12_VENUS == value) {
 		params_cast(priv_)->track_params_ptr[CAMERA_QMMF_TRACK_PREVIEW]->format_type = qmmf::VideoFormat::kYUV;
+	} else{
+		CAM_ERR("%s:%d Error : unsupport format \n",__func__,__LINE__);
+		assert(1);
+	}
+	params_cast(priv_)->mutexUnlock();
+}
+
+void CameraParams::setPictureFormat(const string& value)
+{
+	params_cast(priv_)->mutexLock();
+	if (FORMAT_RAW10 == value) {
+		params_cast(priv_)->snapshot_image_param.image_format = ImageFormat::kBayerRDI10BIT;
+	} else if (FORMAT_JPEG == value) {
+		params_cast(priv_)->snapshot_image_param.image_format = ImageFormat::kJPEG;
+	} else if (FORMAT_NV12 == value) {
+		params_cast(priv_)->snapshot_image_param.image_format = ImageFormat::kNV12;
 	} else{
 		CAM_ERR("%s:%d Error : unsupport format \n",__func__,__LINE__);
 		assert(1);

@@ -132,7 +132,7 @@
 
 const int SNAPSHOT_WIDTH_ALIGN = 64;
 const int SNAPSHOT_HEIGHT_ALIGN = 64;
-const int TAKEPICTURE_TIMEOUT_MS = 2000;
+const int TAKEPICTURE_TIMEOUT_MS = 5000;
 
 using namespace std;
 using namespace camera;
@@ -160,6 +160,7 @@ enum CamFunction {
     CAM_FUNC_TRACKING = 1,          //tracking ov
     CAM_FUNC_RIGHT_SENSOR = 4,      //right ov
     CAM_FUNC_STEREO = 2,            // _todo, stereo
+    CAM_FUNC_TOF = 5,
     CAM_FUNC_MAX,
 };
 
@@ -281,7 +282,7 @@ int CameraTest::initialize(int camId)
     int rc;
     rc = ICameraDevice::createInstance(camId, &camera_);//open camera here, sofia marked for study
     if (rc != 0) {
-        printf("could not open camera %d\n", camId);
+        printf("could not open camera %d, rc %d\n", camId, rc);
         return rc;
     }
     camera_->addListener(this);
@@ -380,6 +381,7 @@ string getStringFromEnum(CamFunction e)
   case CAM_FUNC_LEFT_SENSOR: return "left";
   case CAM_FUNC_RIGHT_SENSOR: return "right";
   case CAM_FUNC_STEREO: return "stereo";
+  case CAM_FUNC_TOF: return "tof";
   default: 
       printf("error: unknown camera type \n");
   }
@@ -430,10 +432,12 @@ void CameraTest::onPreviewFrame(ICameraFrame* frame)
         if (config_.dumpFrames == true) {
             dumpToFile(frame->data, frame->size, name, frame->timeStamp);
         }
+#if defined(_HAL3_CAMERA_)
         //printf("Preview FPS = %.2f\n", pFpsAvg_);
         printf("%s:%d F_ts = %lld exposure time = %lld gain = %d \n",__func__,__LINE__,frame->timeStamp, \
                                                                      params_.getFrameExposureTime(frame), \
                                                                      params_.getFrameGainValue(frame));
+#endif
     }
 }
 
@@ -497,6 +501,7 @@ void CameraTest::onVideoFrame(ICameraFrame* frame)
         //printf("Video FPS = %.2f\n", vFpsAvg_);
     }
 
+
 }
 
 int CameraTest::printCapabilities()
@@ -552,10 +557,14 @@ int CameraTest::printCapabilities()
     }
     return 0;
 }
+#define TOF_IRS_WIDTH 224
+#define TOF_IRS_HEIGHT 172
+
 ImageSize UHDSize(3840,2160);
 ImageSize FHDSize(1920,1080);
 ImageSize HDSize(1280,720);
 ImageSize VGASize(640,480);
+ImageSize TOF_1_PHASE_SIZE(TOF_IRS_WIDTH,TOF_IRS_HEIGHT);
 ImageSize stereoVGASize(1280, 480);
 ImageSize QVGASize(320,240);
 ImageSize stereoQVGASize(640,240);
@@ -752,6 +761,7 @@ int CameraTest::setParameters()
     pSize_ = config_.pSize;
     vSize_ = config_.vSize;
     picSize_ = config_.picSize;
+    printf("config_.func %d\n", config_.func);
 	switch ( config_.func ){
 		case CAM_FUNC_TRACKING:
 			if (config_.outputFormat == RAW_FORMAT) {
@@ -761,9 +771,21 @@ int CameraTest::setParameters()
 				params_.set("preview-format", "bayer-rggb");
 				params_.set("picture-format", "bayer-mipi-10gbrg");
 				params_.set("raw-size", "640x480");
-               params_.setPreviewFormat(FORMAT_RAW10); 
+#if defined(_HAL3_CAMERA_)
+				params_.setPreviewFormat(FORMAT_RAW10);
+#endif
 			}
 			break;
+        case CAM_FUNC_TOF:
+        if (config_.outputFormat == RAW_FORMAT) {
+            /* Do not turn on videostream for tof camera in RAW format */
+            config_.testVideo = false;
+            printf("Setting output = RAW_FORMAT for tof camera sensor \n");
+            params_.set("preview-format", "bayer-mipi-12bggr");
+            params_.set("raw-size", "224x172");
+            params_.setPreviewFormat(FORMAT_RAW12);
+        }
+        break;
 		case CAM_FUNC_LEFT_SENSOR:
 			if (config_.outputFormat == RAW_FORMAT) {
 				/* Do not turn on videostream for tracking camera in RAW format */
@@ -793,26 +815,32 @@ int CameraTest::setParameters()
 		    } else {
 		        picSize_ = config_.picSize;
 		    }
-                    if (config_.snapshotFormat == RAW_FORMAT) {
-                        printf("raw picture format: %s\n",
-                               "bayer-mipi-10bggr");
-                        params_.set("picture-format",
-                                     "bayer-mipi-10bggr");
-                        printf("raw picture size: %s\n", caps_.rawSize.c_str());
-                    } else {
-                        printf("setting picture size: %dx%d\n",
-                                picSize_.width, picSize_.height);
-                        params_.setPictureSize(picSize_);
-                    }
-               printf("%s:%d \n",__func__,__LINE__);
-              for (size_t i = 0; i < caps_.focusModes.size(); i++) {
-                     //printf("inside for loop:%d:%s \n",caps_.focusModes.size(),caps_.focusModes[i].c_str());
-                     if(strcmp(caps_.focusModes[i].c_str(),config_.focusModeStr.c_str()) == 0)
-                         focusModeIdx=i;
-              }
 
-            printf("setting focus mode: idx = %d , str = %s\n",focusModeIdx,caps_.focusModes[focusModeIdx].c_str());             
-              params_.setFocusMode(caps_.focusModes[focusModeIdx]);
+
+            if (config_.snapshotFormat == RAW_FORMAT) {
+                printf("raw picture format: %s\n",
+                       "bayer-mipi-10bggr");
+                params_.set("picture-format",
+                             "bayer-mipi-10bggr");
+				params_.setPictureFormat(FORMAT_RAW10);
+				params_.setPictureSize(picSize_);
+                printf("raw picture size: %s\n", caps_.rawSize.c_str());
+            } else {
+                printf("setting picture size: %dx%d\n",
+                        picSize_.width, picSize_.height);
+                params_.setPictureSize(picSize_);
+				params_.setPictureFormat(FORMAT_JPEG);
+            }
+            printf("%s:%d \n",__func__,__LINE__);
+            for (size_t i = 0; i < caps_.focusModes.size(); i++) {
+                   //printf("inside for loop:%d:%s \n",caps_.focusModes.size(),caps_.focusModes[i].c_str());
+                   if(strcmp(caps_.focusModes[i].c_str(),config_.focusModeStr.c_str()) == 0){
+                       //focusModeIdx=i;
+                    }
+            }
+
+            printf("setting focus mode: idx = %d , str = %s\n",focusModeIdx,caps_.focusModes[focusModeIdx].c_str());
+                 
 			break;
 		default:
 			printf("invalid sensor function \n");
@@ -820,22 +848,27 @@ int CameraTest::setParameters()
 	}
     printf("setting preview size: %dx%d\n", pSize_.width, pSize_.height);
     params_.setPreviewSize(pSize_);
-    printf("setting video size: %dx%d\n", vSize_.width, vSize_.height);
-    params_.setVideoSize(vSize_);
-          
+#if defined(_HAL3_CAMERA_)
+    if ( CAM_FUNC_TOF != config_.func) {
+#endif
+        printf("setting video size: %dx%d\n", vSize_.width, vSize_.height);
+        params_.setVideoSize(vSize_);
+#if defined(_HAL3_CAMERA_)
+    }
+#endif
+
     /* Find index and set FPS  */
-	setFPSindex(config_.fps, pFpsIdx, vFpsIdx);
-//  rc = setFPSindex(config_.fps, pFpsIdx, vFpsIdx);
-//    if ( rc == -1)
-//    {
-//        return rc;
-//    }
-//    printf("setting preview fps range: %d, %d ( idx = %d ) \n",
-//    caps_.previewFpsRanges[pFpsIdx].min,
-//    caps_.previewFpsRanges[pFpsIdx].max, pFpsIdx);
-//    params_.setPreviewFpsRange(caps_.previewFpsRanges[pFpsIdx]);
-//    printf("setting video fps: %d ( idx = %d )\n", caps_.videoFpsValues[vFpsIdx], vFpsIdx );
-//    params_.setVideoFPS(caps_.videoFpsValues[vFpsIdx]);
+    int rc = setFPSindex(config_.fps, pFpsIdx, vFpsIdx);
+    if ( rc == -1)
+    {
+        return rc;
+    }
+    printf("setting preview fps range: %d, %d ( idx = %d ) \n",
+    caps_.previewFpsRanges[pFpsIdx].min,
+    caps_.previewFpsRanges[pFpsIdx].max, pFpsIdx);
+    params_.setPreviewFpsRange(caps_.previewFpsRanges[pFpsIdx]);
+    printf("setting video fps: %d ( idx = %d )\n", caps_.videoFpsValues[vFpsIdx], vFpsIdx );
+    params_.setVideoFPS(caps_.videoFpsValues[vFpsIdx]);
 
     params_.setStatsLoggingMask(config_.statsLogMask);
 
@@ -862,18 +895,37 @@ int CameraTest::run()
     }
 
     int camId = -1;
-
     if (config_.func < CAM_FUNC_MAX){
+#if defined(_HAL3_CAMERA_)
 //        if (CAM_FUNC_STEREO == config_.func ) {
 //            printf("Stereo is Not Yet supported on Excelsior !!\n");
 //            exit(1);
 //        }
         camId = (int)config_.func;
+#else
+    /* find camera based on function */    
+    for (int i=0; i<n; i++) {        
+        CameraInfo info;        
+        getCameraInfo(i, info);        
+        printf(" i = %d , info.func = %d \n",i, info.func);        
+        if (info.func == config_.func) {            
+            camId = i;        
+        }
+    }
+#endif
     }
     else {
         camId = -1;
         printf("Camera not found \n");
         exit(1);
+    }
+
+    // _TODO: VJ TOF bringup
+    //Asssuming TOF sensor is the ONLY sensor connected to the
+    //Excelsior board. make camId = 0;
+    if (CAM_FUNC_TOF == config_.func){
+            camId = 0;
+            printf("Testing TOF camera sesnor id=%d\n", camId);
     }
 
 //    camId = 1;
@@ -920,6 +972,12 @@ int CameraTest::run()
                  printf("Setting exposure value =  %d , gain value = %d \n", config_.exposureValue, config_.gainValue );
             }
             break;
+        case CAM_FUNC_TOF:
+        {
+             //_TODO:
+        }
+        break;
+
         case CAM_FUNC_RIGHT_SENSOR:
             {
                  params_.setManualExposure(config_.exposureValue);
@@ -950,11 +1008,19 @@ int CameraTest::run()
             break;
 		case CAM_FUNC_HIRES:
             {
-                //params_.setManualExposure(config_.exposureValue);
-                //params_.setManualGain(config_.gainValue);
-                //printf("Setting exposure value =  %d , gain value = %d \n", config_.exposureValue, config_.gainValue );
+//                params_.setManualExposure(config_.exposureValue);
+//                params_.setManualGain(config_.gainValue);
+//                printf("Setting exposure value =  %d , gain value = %d \n", config_.exposureValue, config_.gainValue );
 			}
 			break;
+        case CAM_FUNC_MAX:
+        default:
+            {
+                rc = EXIT_FAILURE;
+                printf("Invalid camera cofig type \n");
+                goto del_camera;
+            }
+
     }
     rc = params_.commit();
     if (rc) {
@@ -1042,6 +1108,12 @@ static int setDefaultConfig(TestConfig &cfg) {
         cfg.picSize   = VGASize;
         cfg.outputFormat = RAW_FORMAT;
         break;
+    case CAM_FUNC_TOF:
+        cfg.pSize   = TOF_1_PHASE_SIZE;
+        cfg.vSize   = TOF_1_PHASE_SIZE;
+        cfg.picSize = TOF_1_PHASE_SIZE;
+        cfg.outputFormat = RAW_FORMAT;
+        break;
     case CAM_FUNC_RIGHT_SENSOR:
         cfg.pSize   = VGASize;
         cfg.vSize   = VGASize;
@@ -1099,6 +1171,8 @@ static TestConfig parseCommandline(int argc, char* argv[])
                     cfg.func = CAM_FUNC_RIGHT_SENSOR;
                 } else if (str == "stereo") {
                     cfg.func = CAM_FUNC_STEREO;
+                } else if (str == "tof") {
+                    cfg.func = CAM_FUNC_TOF;
                 }
                 break;
             }
@@ -1225,7 +1299,8 @@ static TestConfig parseCommandline(int argc, char* argv[])
                 cfg.outputFormat = YUV_FORMAT;
                 break;
             case 1: /* tracking only */
-                if (cfg.func == CAM_FUNC_TRACKING || cfg.func == CAM_FUNC_LEFT_SENSOR || cfg.func == CAM_FUNC_RIGHT_SENSOR) {
+                if (cfg.func == CAM_FUNC_TRACKING || cfg.func == CAM_FUNC_LEFT_SENSOR || cfg.func == CAM_FUNC_RIGHT_SENSOR
+                    ||  CAM_FUNC_TOF == cfg.func) {
                     cfg.outputFormat = RAW_FORMAT;
                     cfg.testVideo = false;
                 } else {
@@ -1239,6 +1314,17 @@ static TestConfig parseCommandline(int argc, char* argv[])
                 break;
             }
             break;
+		case 'j': {
+			string str(optarg);
+			if (str == "jpeg") {
+				cfg.snapshotFormat = JPEG_FORMAT;
+			} else if (str == "raw") {
+				cfg.snapshotFormat = RAW_FORMAT;
+			}else {
+				printf("invalid snapshot format \"%s\", using default\n",optarg);
+			}
+			break;
+		}
         case 'V':
             cfg.logLevel = (AppLoglevel)atoi(optarg);
             break;

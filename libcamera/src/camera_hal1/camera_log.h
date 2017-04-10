@@ -1,4 +1,4 @@
-/* Copyright (c) 2015, The Linux Foundataion. All rights reserved.
+/* Copyright (c) 2015, 2017, The Linux Foundation. All rights reserved.
  *
  * Redistribution and use in source and binary forms, with or without
  * modification, are permitted provided that the following conditions are
@@ -30,24 +30,27 @@
 #ifndef __CAMERA_LOG_H__
 #define __CAMERA_LOG_H__
 
-#include <syslog.h>
-#include <stdio.h>
+
+    #undef LOG_NIDEBUG
+    #undef LOG_TAG
+    #define LOG_NIDEBUG 0
+    #define LOG_TAG "camera-test"
+    #include <utils/Log.h>
 
 #define CAM_ERR(fmt, args...) do { \
-    syslog(LOG_ERR, "%s:%d ERROR: "fmt, __func__, __LINE__, ##args); \
+    printf(fmt, ##args); \
 } while (0)
 
 #define CAM_DBG(fmt, args...) do { \
-    syslog(LOG_DEBUG, "%s:%d DEBUG: "fmt, __func__, __LINE__, ##args); \
+    ALOGE(fmt, ##args); \
 } while (0)
 
 #define CAM_INFO(fmt, args...) do { \
-    syslog(LOG_INFO, "%s:%d INFO: "fmt, __func__, __LINE__, ##args); \
+    ALOGE(fmt, ##args); \
 } while (0)
 
 #define CAM_PRINT(fmt, args...) do { \
-    fprintf(stderr, "%s:%d, "fmt "\n", __func__, __LINE__, ##args); \
-    syslog(LOG_INFO, "%s:%d PRINT: "fmt, __func__, __LINE__, ##args); \
+    ALOGE(fmt, ##args); \
 } while (0)
 
 #endif

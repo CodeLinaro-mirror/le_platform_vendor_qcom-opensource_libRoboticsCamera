@@ -89,6 +89,7 @@ public:
     CameraMetadata static_session_meta_info;
     bool static_session_meta_info_updated_flag;
 	VideoTrackCreateParam *track_params_ptr[CAMERA_QMMF_TRACK_MAX];
+	ImageParam snapshot_image_param;
 
     std::mutex params_mutex;  
 
@@ -106,6 +107,9 @@ public:
 			track_params_ptr[i] = NULL;
 		}
 		static_session_meta_info_updated_flag = false;
+		memset(&snapshot_image_param, 0x0, sizeof(snapshot_image_param));
+		snapshot_image_param.image_format  = ImageFormat::kJPEG;
+	    snapshot_image_param.image_quality = 95;
     }
 
 	void mutexLock()
@@ -122,13 +126,25 @@ public:
 
 #define NH_NUM_FDS 1
 #define NH_NUM_INTS 5
+#define FRAME_METADATA_WAIT_US 250
+#define FRAME_METADATA_WAIT_MAX_ATTEMPT 5
+
 class qmmfCameraFrame : public ICameraFrame
 {
 private:
     qmmf::recorder::Recorder *recorder_; 
+//	union{
     std::vector<BufferDescriptor> buffers_;
-    std::vector<qmmf::recorder::MetaData> *meta_buffers_;
+		BufferDescriptor buffer_;
+//	};
+
+//	union{
+		std::vector<qmmf::recorder::MetaData> meta_buffers_;
+		qmmf::recorder::MetaData meta_buffer_;
+//	};
+    
 	CameraMetadata frame_info_metadata_;
+    uint32_t  camera_id_;
     uint32_t  session_id_;
     uint32_t  track_id_;
     FrameType type_;
@@ -148,9 +164,21 @@ public:
 
     static void dispatchFrame(ICameraListener* listener,
                                   qmmf::recorder::Recorder *recorder,
-                                  std::vector<BufferDescriptor> &buffers, std::vector<MetaData> *meta_buffers, 
+                                  std::vector<BufferDescriptor> &buffers, 
+								  std::vector<qmmf::recorder::MetaData> &meta_buffers, 
                                   CameraMetadata &frameMetadata,
+								  uint32_t  camera_id,
                                   uint32_t  session_id, uint32_t  track_id);
+
+	static void dispatchFrame(ICameraListener* listener,
+							   qmmf::recorder::Recorder *recorder,
+							   BufferDescriptor &buffers, 
+							   qmmf::recorder::MetaData &meta_buffers, 
+							   CameraMetadata &frameMetadata,
+							   uint32_t camera_id,
+							   uint32_t  session_id, uint32_t  track_id);
+
+
     virtual CameraMetadata* getFrameInfoMetadataPtr(){
 		return static_cast<CameraMetadata*>(&frame_info_metadata_);
     }
@@ -207,10 +235,10 @@ class qmmfCAMERA : public ICameraDevice
 	void SessionCallbackHandler(EventType event_type,
 							  void *event_data, size_t event_data_size);
 
-    //  status_t TakeSnapshot();
 	status_t qmmfStartTrack(FrameType trackType);
+	status_t qmmfTakeSnapshot();
 
-    void SnapshotCb(uint32_t camera_id, uint32_t image_sequence_count,
+    void qmmfSnapshotCb(uint32_t camera_id, uint32_t image_sequence_count,
                   BufferDescriptor buffer, MetaData meta_data);
 
     Recorder recorder_;
@@ -254,6 +282,7 @@ public:
     virtual void stopRecording();
 
     virtual void cancelPicture() {}
+    virtual void sendFaceDetectCommand(bool turn_on) {};
 
 
 	void qmmfTrackEventCB(uint32_t track_id, EventType event_type, void *event_data,

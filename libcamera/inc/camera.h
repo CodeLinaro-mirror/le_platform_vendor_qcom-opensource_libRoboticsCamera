@@ -1,4 +1,4 @@
-/* Copyright (c) 2015, The Linux Foundataion. All rights reserved.
+/* Copyright (c) 2015, 2017, The Linux Foundation. All rights reserved.
  *
  * Redistribution and use in source and binary forms, with or without
  * modification, are permitted provided that the following conditions are
@@ -44,17 +44,17 @@
 namespace camera
 {
 
-#if 0
+
 /**
  * Type of control event received from camera
  */
-enum EventType
+enum CameraEventType
 {
     CAMERA_EVT_NONE = 0x0000,
     CAMERA_EVT_FOCUS = 0x0001,
     CAMERA_EVT_ALL = 0xFFFF,
 };
-#endif 
+
 
 /**
  * data structure to represent a single control event
@@ -63,9 +63,38 @@ struct ControlEvent
 {
     int ext1;
     int ext2;
-//  EventType type;
+    CameraEventType type;
 };
 
+#define MAX_FACES 10
+
+struct FaceData
+{
+    int32_t rect[4];
+    int32_t score;
+    int32_t id;
+    int32_t left_eye[2];
+    int32_t right_eye[2];
+    int32_t mouth[2];
+    int32_t smile_degree;
+    int32_t smile_score;
+    int32_t blink_detected;
+    int32_t face_recognised;
+    int32_t gaze_angle;
+    int32_t updown_dir;
+    int32_t leftright_dir;
+    int32_t roll_dir;
+    int32_t left_right_gaze;
+    int32_t top_bottom_gaze;
+    int32_t leye_blink;
+    int32_t reye_blink;
+};
+
+typedef struct _FaceRoi
+{
+  int32_t number_of_faces;
+  FaceData  faces[MAX_FACES];
+} FaceRoi;
 /**
  * Interface to an object that represents single image/metadata
  * frame
@@ -130,6 +159,11 @@ public:
      * sharing memory between camera and video encoder
      */
     void *metadata;
+
+    /**
+     * pointer face data
+     */
+    FaceRoi *facedata;
 };
 
 /**
@@ -306,11 +340,11 @@ public:
 
      /** 
      * Gets the pointer to the the class object that define the 
-     * parameters of the camera sensor. 
+     * parameters of the camera sensor. (HAL3 only)
      *  
      * @return pointer to parameters object typecasted to void 
      **/
-    virtual void* getParameters() = 0;
+    virtual void* getParameters() = 0; 
 
 
     /**
@@ -349,6 +383,9 @@ public:
      * @return int
      */
     virtual int takePicture() = 0;
+
+
+    virtual void sendFaceDetectCommand(bool turn_on) {};
 
 };
 

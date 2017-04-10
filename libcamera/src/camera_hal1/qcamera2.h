@@ -1,4 +1,4 @@
-/* Copyright (c) 2015, The Linux Foundataion. All rights reserved.
+/* Copyright (c) 2015, 2017, The Linux Foundation. All rights reserved.
  *
  * Redistribution and use in source and binary forms, with or without
  * modification, are permitted provided that the following conditions are
@@ -111,6 +111,7 @@ public:
     virtual int setParameters(const ICameraParameters& params);
     virtual int getParameters(uint8_t* buf, uint32_t bufSize,
                               int* bufSizeRequired);
+    virtual void * getParameters();
 
     virtual int takePicture();
 
@@ -120,8 +121,6 @@ public:
     virtual int startRecording();
     virtual void stopRecording();
 
-    virtual int startAutoFocus();
-    virtual void stopAutoFocus();
 
     virtual void cancelPicture() { dev_->ops->cancel_picture(dev_); }
 

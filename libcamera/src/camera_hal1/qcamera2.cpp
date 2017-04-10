@@ -1,4 +1,4 @@
-/* Copyright (c) 2015, The Linux Foundataion. All rights reserved.
+/* Copyright (c) 2015, 2017, The Linux Foundation. All rights reserved.
  *
  * Redistribution and use in source and binary forms, with or without
  * modification, are permitted provided that the following conditions are
@@ -49,7 +49,7 @@ using namespace std;
 namespace camera
 {
 
-const char* CAMERA_HAL_LIB_NAME = "libqcamera2.so";
+const char* CAMERA_HAL_LIB_NAME = "/usr/lib/hw/camera.msm8909.so";
 const int ID_STR_LEN = 16;
 
 static camera_module_t* g_halModule = NULL;
@@ -102,7 +102,7 @@ static bool isOpen(int id)
 {
     bool ret = false;
     pthread_mutex_lock(&halMutex);
-    for (int i=0; i < g_openCameras.size(); i++) {
+    for (size_t i=0; i < g_openCameras.size(); i++) {
         if (g_openCameras[i] == id) {
             ret = true;
             break;
@@ -137,7 +137,7 @@ int getCameraInfo(int id, struct CameraInfo& info)
     return 0;
 }
 
-inline static EventType toEventType(int32_t msgType)
+inline static CameraEventType toEventType(int32_t msgType)
 {
     switch (msgType) {
       case CAMERA_MSG_FOCUS:
@@ -351,7 +351,7 @@ void QCamera2::notify_callback(int32_t msg_type, int32_t ext1, int32_t ext2,
     control.ext1 = ext1;
     control.ext2 = ext2;
     /* notify each listener */
-    for (int i=0; i < me->listeners_.size(); i++) {
+    for (size_t i=0; i < me->listeners_.size(); i++) {
         if (CAMERA_MSG_ERROR == msg_type) {
             me->listeners_[i]->onError();
         } else {
@@ -390,7 +390,7 @@ void QCamera2::data_callback(int32_t msg_type,
     if ((CAMERA_MSG_VIDEO_FRAME == msg_type) && (!isVideoRunning_))
         goto exit;
     /* notify each listener */
-    for (int i=0; i < me->listeners_.size(); i++) {
+    for (size_t i=0; i < me->listeners_.size(); i++) {
         QCamera2Frame::dispatchFrame(me->listeners_[i], me->dev_, 0,
                                      msg_type, data);
     }
@@ -415,7 +415,7 @@ void QCamera2::data_timestamp_callback(int64_t timestamp, int32_t msg_type,
     if ((CAMERA_MSG_VIDEO_FRAME == msg_type) && (!isVideoRunning_))
         goto exit;
     /* notify each listener */
-    for (int i=0; i < me->listeners_.size(); i++) {
+    for (size_t i=0; i < me->listeners_.size(); i++) {
         QCamera2Frame::dispatchFrame(me->listeners_[i], me->dev_, timestamp,
                                      msg_type, data);
     }
@@ -449,11 +449,16 @@ int QCamera2::getParameters(uint8_t* buf, uint32_t bufSize, int* bufSizeRequired
     return rc;
 }
 
+void * QCamera2::getParameters()
+{
+    CAM_ERR("getParameters not implemented for HAL1");
+    return NULL;
+}
 void QCamera2::addListener(ICameraListener* listener)
 {
     /* check if this listener is already added, to avoid adding
        duplicates */
-    for (int i=0; i<listeners_.size(); i++) {
+    for (size_t i=0; i<listeners_.size(); i++) {
         if (listener == listeners_[i]) {
             CAM_ERR("this listener is already added");
             return;
@@ -465,7 +470,7 @@ void QCamera2::addListener(ICameraListener* listener)
 void QCamera2::removeListener(ICameraListener* listener)
 {
     /* erase if this listener is added */
-    for (int i=0; i<listeners_.size(); i++) {
+    for (size_t i=0; i<listeners_.size(); i++) {
         if (listener == listeners_[i]) {
             listeners_.erase(listeners_.begin() + i);
             return;
@@ -515,11 +520,11 @@ int QCamera2::startPreview()
 void QCamera2::sendFaceDetectCommand(bool turn_on)
 {
     if (turn_on) {
-        dev_->ops->send_command(dev_, CAMERA_CMD_START_FACE_DETECTION, NULL,
-            NULL);
+        dev_->ops->send_command(dev_, CAMERA_CMD_START_FACE_DETECTION, 0,
+            0);
     } else {
-        dev_->ops->send_command(dev_, CAMERA_CMD_STOP_FACE_DETECTION, NULL,
-            NULL);
+        dev_->ops->send_command(dev_, CAMERA_CMD_STOP_FACE_DETECTION, 0,
+            0);
     }
 }
 
@@ -572,18 +577,6 @@ void QCamera2::stopRecording()
     pthread_mutex_unlock(&streamMutex[msg_to_stream(CAMERA_MSG_VIDEO_FRAME)]);
 }
 
-int QCamera2::startAutoFocus()
-{
-    dev_->ops->enable_msg_type(dev_, CAMERA_MSG_FOCUS);
-    return dev_->ops->auto_focus(dev_);
-}
-
-void QCamera2::stopAutoFocus()
-{
-    dev_->ops->disable_msg_type(dev_, CAMERA_MSG_FOCUS);
-    dev_->ops->cancel_auto_focus(dev_);
-}
-
 
 int ICameraDevice::createInstance(int index, ICameraDevice** device)
 {
@@ -625,7 +618,7 @@ void ICameraDevice::deleteInstance(ICameraDevice** device)
 
     /* erase entry from openCamera vector */
     pthread_mutex_lock(&halMutex);
-    for (int i=0; i < g_openCameras.size(); i++) {
+    for (size_t i=0; i < g_openCameras.size(); i++) {
         if (g_openCameras[i] == me->getID()) {
             g_openCameras.erase(g_openCameras.begin() + i);
             break;

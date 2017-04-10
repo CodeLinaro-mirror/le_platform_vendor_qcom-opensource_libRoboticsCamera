@@ -48,6 +48,17 @@
 #include "camera.h"
 #include "qmmf_camera.h"
 
+//#define CAM_DEBUG_ENABLE
+#ifdef CAM_DEBUG_ENABLE
+#undef CAM_INFO
+#define CAM_INFO CAM_PRINT
+#undef CAM_ERR
+#define CAM_ERR CAM_PRINT
+#undef CAM_DBG
+#define CAM_DBG CAM_PRINT
+#endif
+
+
 using namespace std;
 
 namespace camera
@@ -156,10 +167,16 @@ inline static int32_t toDeviceMsgType(uint32_t eventMask)
 qmmfCameraFrame::~qmmfCameraFrame()
 {
    status_t ret;
+
+	// Return buffer back to recorder service.
+	if (type_ == CAMERA_QMMF_TRACK_PREVIEW || type_ == CAMERA_QMMF_TRACK_VIDEO) {
    // Return buffers back to service.
    ret = recorder_->ReturnTrackBuffer(session_id_,track_id_,buffers_);
    assert(ret == 0);
-   meta_buffers_ = NULL;
+	 } else if (type_ == CAMERA_QMMF_TRACK_PICTURE ) {
+		ret = recorder_->ReturnImageCaptureBuffer(camera_id_, buffer_);
+		assert(ret == 0);
+}
 }
 
 uint32_t qmmfCameraFrame::acquireRef()
@@ -174,38 +191,26 @@ uint32_t qmmfCameraFrame::releaseRef()
     }
     refs_--;
     if (0 == refs_) {
-        if (type_ == CAMERA_QMMF_TRACK_VIDEO) {
-            //ToDo:
             delete this; 
             return 0;
-        } else if (type_ == CAMERA_QMMF_TRACK_PREVIEW) {
-           delete this; 
-           return 0;
-        }
+
     }
     return refs_;
 }
 
 void qmmfCameraFrame::dispatchFrame(ICameraListener* listener,
                                   qmmf::recorder::Recorder *recorder,
-                                  std::vector<BufferDescriptor> &buffers, std::vector<MetaData> *meta_buffers, 
+                                  std::vector<BufferDescriptor> &buffers, 
+									std::vector<qmmf::recorder::MetaData> &meta_buffers, 
                                   CameraMetadata &frameMetadata,
+								  uint32_t camera_id,
                                   uint32_t  session_id, uint32_t  track_id)
 {
 
-    if (meta_buffers == NULL) {
-        CAM_ERR("%s:%d Error ",__func__, __LINE__);
-        return;
-    }
-
-    if (meta_buffers->size()==0 || buffers.size()==0 ) {
+    if (meta_buffers.size()==0 || buffers.size()==0 ) {
         CAM_ERR("%s:%d Error : buffer is empty ",__func__, __LINE__);
         return;
     }
-
-	CAM_DBG("ResultCB : TS = %lld  A_TS = %lld Exp_t =  %lld \n",buffers[0].timestamp, \
-														 frameMetadata.find(ANDROID_SENSOR_TIMESTAMP).data.i64[0] , \
-                                                         frameMetadata.find(ANDROID_SENSOR_EXPOSURE_TIME).data.i64[0]);
 
     qmmfCameraFrame *frame = new qmmfCameraFrame(buffers.begin()->fd,buffers.begin()->size);
     assert(frame != NULL);
@@ -214,6 +219,7 @@ void qmmfCameraFrame::dispatchFrame(ICameraListener* listener,
     frame->meta_buffers_ = meta_buffers;
 	frame->frame_info_metadata_ = frameMetadata;
     frame->session_id_ = session_id;
+	frame->camera_id_ = camera_id;
     frame->track_id_ = track_id; 
 
 
@@ -221,6 +227,53 @@ void qmmfCameraFrame::dispatchFrame(ICameraListener* listener,
     frame->data = (uint8_t*)buffers.begin()->data;
     frame->size = buffers.begin()->size;
     frame->fd = buffers.begin()->fd;
+    frame->metadata = &(frame->metadata_);
+
+    frame->acquireRef();
+    switch (frame->track_id_) {
+      case CAMERA_QMMF_TRACK_PREVIEW:
+          frame->type_ = CAMERA_QMMF_TRACK_PREVIEW;
+          listener->onPreviewFrame(static_cast<ICameraFrame*>(frame));
+          break;
+      case CAMERA_QMMF_TRACK_VIDEO:
+          frame->type_ = CAMERA_QMMF_TRACK_VIDEO;
+          listener->onVideoFrame(static_cast<ICameraFrame*>(frame));
+          break;
+      case CAMERA_QMMF_TRACK_PICTURE:
+          frame->type_ = CAMERA_QMMF_TRACK_PICTURE;
+          listener->onPictureFrame(static_cast<ICameraFrame*>(frame));
+          break;
+      default:
+          CAM_ERR("unsupported track_id %d", track_id);
+    }
+    frame->releaseRef();
+}
+
+
+void qmmfCameraFrame::dispatchFrame(ICameraListener* listener,
+							   qmmf::recorder::Recorder *recorder,
+							   BufferDescriptor &buffer, 
+							   qmmf::recorder::MetaData &meta_buffer, 
+							   CameraMetadata &frameMetadata,
+							   uint32_t camera_id,
+							   uint32_t  session_id, uint32_t  track_id)
+{
+
+    qmmfCameraFrame *frame = new qmmfCameraFrame(buffer.fd,buffer.size);
+    assert(frame != NULL);
+    frame->recorder_ = recorder;
+    frame->buffer_ = buffer;
+    frame->meta_buffer_ = meta_buffer;
+	frame->frame_info_metadata_ = frameMetadata;
+	frame->camera_id_ = camera_id;
+    frame->session_id_ = session_id;
+    frame->track_id_ = track_id; 
+
+
+    frame->timeStamp = buffer.timestamp;;
+    frame->data = (uint8_t*)buffer.data;
+    frame->size = buffer.size;
+    frame->fd = buffer.fd;
     frame->metadata = &(frame->metadata_);
 
     frame->acquireRef();
@@ -381,6 +434,7 @@ void qmmfCAMERA::unsubscribe(uint32_t eventMask)
 
 int qmmfCAMERA::takePicture()
 {
+	qmmfTakeSnapshot();
     return EXIT_SUCCESS;
 }
 
@@ -544,139 +598,40 @@ status_t qmmfCAMERA::qmmfStopCamera() {
   return ret;
 }
 
-#if 0
-
-status_t qmmfCAMERA::TakeSnapshot() {
+status_t qmmfCAMERA::qmmfTakeSnapshot() {
 
   CAM_INFO("%s:%s: Enter", TAG, __func__);
   int32_t ret = EXIT_SUCCESS;
-  int32_t input;
-  camera_metadata_entry_t entry;
-  CameraMetadata meta;
-  ret = recorder_.GetDefaultCaptureParam(camera_id_, meta);
-  assert(ret == 0);
+
   uint32_t num_images = 1;
 
-  do {
-    printf("\n");
-    printf("****** Take Snapshot *******\n" );
-    printf("  1. JPEG - 4K\n" );
-    printf("  2. RAW:YUV - 1080p \n" );
-    printf("  3. RAW:BAYER \n" );
-    printf("  4. JPEG Burst (3 frames) - 1080p \n" );
-    printf("  0. exit \n");
-    printf("\n");
-    printf("Enter option:\n");
-    scanf("%d", &input);
 
-    uint32_t w, h;
-    ImageParam image_param;
-    memset(&image_param, 0x0, sizeof image_param);
-    switch(input) {
-      case 0:
-        break;
-      case 1:
-        image_param.width         = 3840;
-        image_param.height        = 2160;
-        image_param.image_format  = ImageFormat::kJPEG;
-        image_param.image_quality = 95;
-        break;
-      case 2:
-        // Check available raw YUV resolutions.
-        if (meta.exists(ANDROID_SCALER_AVAILABLE_STREAM_CONFIGURATIONS)) {
-          entry = meta.find(ANDROID_SCALER_AVAILABLE_STREAM_CONFIGURATIONS);
-          for (uint32_t i = 0 ; i < entry.count; i += 4) {
-            if (HAL_PIXEL_FORMAT_IMPLEMENTATION_DEFINED == entry.data.i32[i]) {
-              if (ANDROID_SCALER_AVAILABLE_STREAM_CONFIGURATIONS_OUTPUT ==
-                  entry.data.i32[i+3]) {
-                CAM_INFO("%s:%s:(%d) Supported Raw YUV:(%d)x(%d)", TAG,
-                    __func__, i, entry.data.i32[i+1], entry.data.i32[i+2]);
-              }
-            }
-          }
-        }
-        image_param.width        = 1920;
-        image_param.height       = 1080;
-        image_param.image_format = ImageFormat::kNV12;
-        break;
-      case 3:
-        if (meta.exists(ANDROID_SCALER_AVAILABLE_RAW_SIZES)) {
-          entry = meta.find(ANDROID_SCALER_AVAILABLE_RAW_SIZES);
-          if (entry.count < 2) {
-            printf("ANDROID_SCALER_AVAILABLE_RAW_SIZES count is wrong\n");
-            input = 0;
-            break;
-          }
-          for (uint32_t i = 0 ; i < entry.count; i += 2) {
-            w = entry.data.i32[i+0];
-            h = entry.data.i32[i+1];
-            CAM_INFO("%s:%s: (%d) Supported RAW RDI W(%d):H(%d)", TAG,
-                __func__, i, w, h);
-          }
-        } else {
-          printf("ANDROID_SCALER_AVAILABLE_RAW_SIZES not found\n");
-          input = 0;
-          break;
-        }
-        image_param.width        = w; // 5344
-        image_param.height       = h; // 4016
-        image_param.image_format = ImageFormat::kBayerRDI;
-        break;
-      default:
-         printf("Wrong value entered(%d)\n", input);
-         input = 0;
-         break;
-      case 4:
-        // Check available raw YUV resolutions.
-        if (meta.exists(ANDROID_SCALER_AVAILABLE_STREAM_CONFIGURATIONS)) {
-          entry = meta.find(ANDROID_SCALER_AVAILABLE_STREAM_CONFIGURATIONS);
-          for (uint32_t i = 0 ; i < entry.count; i += 4) {
-            if (HAL_PIXEL_FORMAT_IMPLEMENTATION_DEFINED == entry.data.i32[i]) {
-              if (ANDROID_SCALER_AVAILABLE_STREAM_CONFIGURATIONS_OUTPUT ==
-                  entry.data.i32[i+3]) {
-                CAM_INFO("%s:%s:(%d) Supported Raw YUV:(%d)x(%d)", TAG,
-                    __func__, i, entry.data.i32[i+1], entry.data.i32[i+2]);
-              }
-            }
-          }
-        }
-        image_param.width        = 1920;
-        image_param.height       = 1080;
-        image_param.image_format = ImageFormat::kJPEG;
-        num_images = 30;
-        break;
-    }
-
-    if (input != 0) {
       ImageCaptureCb cb = [&] (uint32_t camera_id_, uint32_t image_count,
                                BufferDescriptor buffer, MetaData meta_data)
-          { SnapshotCb(camera_id_, image_count, buffer, meta_data); };
+	  { qmmfSnapshotCb(camera_id_, image_count, buffer, meta_data); };
 
       assert(ret == NO_ERROR);
 
-      uint8_t awb_mode = ANDROID_CONTROL_AWB_MODE_INCANDESCENT;
-      ret = meta.update(ANDROID_CONTROL_AWB_MODE, &awb_mode, 1);
-      assert(ret == NO_ERROR);
+//	uint8_t awb_mode = ANDROID_CONTROL_AWB_MODE_INCANDESCENT;
+//	ret = qmmf_camera_params_.static_default_meta_info.update(ANDROID_CONTROL_AWB_MODE, &awb_mode, 1);
+//	assert(ret == NO_ERROR);
 
       std::vector<CameraMetadata> meta_array;
       for (uint32_t i = 0; i < num_images; i++) {
-        meta_array.push_back(meta);
+		meta_array.push_back(qmmf_camera_params_.static_default_meta_info);
       }
-      ret = recorder_.CaptureImage(camera_id_, image_param, num_images, meta_array, cb);
-      if(ret != 0) {
-        CAM_INFO("%s:%s CaptureImage Failed!!", TAG, __func__);
-      }
-      input = 0;
-    }
 
-  } while(input);
+	ret = recorder_.CaptureImage(camera_id_, qmmf_camera_params_.snapshot_image_param, num_images, meta_array, cb);
+      if(ret != 0) {
+		CAM_PRINT("%s:%s CaptureImage Failed!!", TAG, __func__);
+      }
+
 
   CAM_INFO("%s:%s: Exit", TAG, __func__);
 
 
   return ret;
 }
-#endif 
 
 
 // This session has two YUV video tracks 4K and 1080p.
@@ -872,59 +827,59 @@ void qmmfCAMERA::CameraResultCallbackHandler(uint32_t camera_id,
 }
 
 
-void qmmfCAMERA::SnapshotCb(uint32_t camera_id,
+void qmmfCAMERA::qmmfSnapshotCb(uint32_t camera_id,
                               uint32_t image_sequence_count,
                               BufferDescriptor buffer, MetaData meta_data) {
 
   CAM_INFO("%s:%s Enter", TAG, __func__);
-#if 0
-  String8 file_path;
-  static uint32_t snapshot_count = 0;
-  const char* ext_str;
 
-  if (meta_data.meta_flag  &
-      static_cast<uint32_t>(MetaParamType::kCamBufMetaData)) {
-    CameraBufferMetaData cam_buf_meta = meta_data.cam_buffer_meta_data;
-    CAM_DBG("%s:%s: format(0x%x)", TAG, __func__, cam_buf_meta.format);
-    CAM_DBG("%s:%s: num_planes=%d", TAG, __func__, cam_buf_meta.num_planes);
-    for (uint8_t i = 0; i < cam_buf_meta.num_planes; ++i) {
-      CAM_DBG("%s:%s: plane[%d]:stride(%d)", TAG, __func__, i,
-          cam_buf_meta.plane_info[i].stride);
-      CAM_DBG("%s:%s: plane[%d]:scanline(%d)", TAG, __func__, i,
-          cam_buf_meta.plane_info[i].scanline);
-      CAM_DBG("%s:%s: plane[%d]:width(%d)", TAG, __func__, i,
-          cam_buf_meta.plane_info[i].width);
-      CAM_DBG("%s:%s: plane[%d]:height(%d)", TAG, __func__, i,
-          cam_buf_meta.plane_info[i].height);
-    }
+	CameraMetadata result;
+#ifdef ENABLE_SNAPSHOT_PER_FRAME_METADATA
+	int findCameraMetaDataCount = 0;
 
-
-    switch (cam_buf_meta.format) {
-      case BufferFormat::kNV12:
-      ext_str = "nv12";
+	while ( findCameraMetaDataCount < FRAME_METADATA_WAIT_MAX_ATTEMPT) {
+		result_metadata_cache_mutex_.lock();
+		auto it = result_metadata_cache_.find(buffer.timestamp);
+		if (it == result_metadata_cache_.end()){
+			findCameraMetaDataCount--;
+			result_metadata_cache_mutex_.unlock();
+			usleep(FRAME_METADATA_WAIT_US);
+		}else{
+			result = it->second;
+			result_metadata_cache_mutex_.unlock();
       break;
-      case BufferFormat::kNV21:
-      ext_str = "nv21";
-      break;
-      case BufferFormat::kBLOB:
-      ext_str = "jpg";
-      break;
-      case BufferFormat::kRAW10:
-      ext_str = "raw10";
-      break;
-      case BufferFormat::kRAW16:
-      ext_str = "raw16";
-      break;
-      default:
+		}
+	}
+	  
+      if (findCameraMetaDataCount >= FRAME_METADATA_WAIT_MAX_ATTEMPT)
+      {
+          CAM_ERR("%s:%d : Error Element not found %lld ",__func__,__LINE__,buffer.timestamp );
       assert(0);
-      break;
+      }else{
+          /* notify each listener */
+          for (unsigned int i=0; i < this->listeners_.size(); i++) {
+              qmmfCameraFrame::dispatchFrame(this->listeners_[i],&recorder_ ,buffer, 
+											 meta_data,result,
+											 camera_id, 
+											 session_id_ ,CAMERA_QMMF_TRACK_PICTURE );
     }
-    snapshot_count++;
   }
+#else 
+
+	  /* notify each listener */
+	  for (unsigned int i=0; i < this->listeners_.size(); i++) {
+		  qmmfCameraFrame::dispatchFrame(this->listeners_[i],&recorder_ ,buffer, \
+										 meta_data,result,  					  \
+										 camera_id, 							   \
+										 session_id_ ,CAMERA_QMMF_TRACK_PICTURE );  \
+	  }
+
 #endif 
-  // Return buffer back to recorder service.
-  recorder_.ReturnImageCaptureBuffer(camera_id, buffer);
-  CAM_INFO("%s:%s Exit", TAG, __func__);
+
+	//recorder_.ReturnImageCaptureBuffer(camera_id, buffer);
+	//assert(ret == 0);
+
+	CAM_PRINT("%s:%s Exit", TAG, __func__);
 }
 
 void qmmfCAMERA::RecorderCallbackHandler(qmmf::recorder::EventType event_type,
@@ -950,11 +905,11 @@ void qmmfCAMERA::qmmfTrackEventCB(uint32_t track_id, qmmf::recorder::EventType e
   CAM_DBG("%s:%s: Exit", TAG, __func__);
 }
 
-#define FRAME_METADATA_WAIT_US 250
-#define FRAME_METADATA_WAIT_MAX_ATTEMPT 5
 
 void qmmfCAMERA::qmmfTrackDataCB(uint32_t track_id, std::vector<BufferDescriptor>
                             buffers, std::vector<MetaData> meta_buffers) {
+
+  CAM_DBG("%s:%s: Enter \n", TAG, __func__);
 
   CameraMetadata meta;
   //printf("%s:%s: Enter track_id(%dd)\n", TAG, __func__, track_id);
@@ -987,14 +942,14 @@ void qmmfCAMERA::qmmfTrackDataCB(uint32_t track_id, std::vector<BufferDescriptor
           /* Here the assumption is that each callback returns only buffer in the BufferDescriptor*/
           /* notify each listener */
           for (unsigned int i=0; i < this->listeners_.size(); i++) {
-              qmmfCameraFrame::dispatchFrame(this->listeners_[i],&recorder_ ,buffers, &meta_buffers,result, session_id_ ,track_id);
+              qmmfCameraFrame::dispatchFrame(this->listeners_[i],&recorder_ ,buffers, meta_buffers,result,camera_id_, session_id_ ,track_id);
           }
       }
   }
   CAM_DBG("%s:%s: Exit \n", TAG, __func__);
 }
 
-qmmfCameraFrame::qmmfCameraFrame(int fd,uint32_t size) : recorder_(NULL),meta_buffers_(NULL){
+qmmfCameraFrame::qmmfCameraFrame(int fd,uint32_t size) : recorder_(NULL){
 		        /* populate buffer metadata */
         metadata_.buffer_type = android::kMetadataBufferTypeCameraSource;
         native_handle_t *nh =  (native_handle_t *)nh_mem_;
@@ -1020,7 +975,6 @@ QMMFTrack::QMMFTrack(){
 	track_params_.width       = DEFAULT_SENSOR_WIDTH;
 	track_params_.height      = DEFAULT_SENSOR_HEIGHT;
 	track_params_.frame_rate  = DEFAULT_SENSOR_FRAME_RATE;
-	track_params_.out_device  = 0x01;
 	track_params_.format_type = VideoFormat::kYUV;
 	track_params_.low_power_mode = false;
 }

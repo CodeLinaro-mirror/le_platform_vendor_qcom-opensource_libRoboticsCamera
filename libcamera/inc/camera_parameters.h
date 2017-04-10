@@ -1,4 +1,4 @@
-/* Copyright (c) 2015, The Linux Foundataion. All rights reserved.
+/* Copyright (c) 2015-2017, The Linux Foundation. All rights reserved.
  *
  * Redistribution and use in source and binary forms, with or without
  * modification, are permitted provided that the following conditions are
@@ -89,10 +89,13 @@ const std::string FOCUS_MODE_CONTINUOUS_VIDEO = "continuous-video";
 const std::string FOCUS_MODE_CONTINUOUS_PICTURE = "continuous-picture";
 const std::string FOCUS_MODE_MANUAL_POSITION = "manual";
 
+const std::string FORMAT_NV12 = "nv12";
 const std::string FORMAT_NV12_VENUS = "nv12-venus";
 const std::string FORMAT_NV21 = "yuv420sp";
 const std::string FORMAT_RAW10 = "raw10";
 const std::string FORMAT_RAW12 = "raw12";
+const std::string FORMAT_JPEG = "jpeg";
+
 
 /* ISO values */
 const std::string ISO_AUTO = "auto";
@@ -142,10 +145,10 @@ public:
      *
      * @return int : 0 on success
      */
-    int init(ICameraDevice* device);
+    virtual int init(ICameraDevice* device);
 
     virtual int writeObject(std::ostream& ps) const;
-
+    
     /**
      * get a string representation of the object
      *
@@ -159,7 +162,7 @@ public:
      *
      * @return int : 0 on success
      */
-    int commit();
+    virtual int commit();
 
     /**
      * get preview sizes supported by the camera
@@ -237,6 +240,7 @@ public:
      */
     virtual std::string get(const std::string& key) const;
 
+
     /**
      * generic set function to set value of a parameter using
      * key-value pair
@@ -245,6 +249,7 @@ public:
      * @param value [in]
      */
     virtual void set(const std::string& key, const std::string& value);
+
 
     /**
      * get a list of supported focus modes
@@ -442,6 +447,13 @@ public:
      */
     void setPreviewFormat(const std::string& value);
 
+	/**
+	* set picture format (HAL3 only)
+	*
+	* @param value
+	*/
+	void setPictureFormat(const std::string& value); 
+
      /**
      * set manual exposure in sensor
      *
@@ -479,18 +491,18 @@ public:
     void setStatsLoggingMask(int value);
 
     /**
-     * Get exposure time (ns) of the requested frame
+     * Get exposure time (ns) of the requested frame (HAL3 only)
      *
      * @param value
      */
     uint64_t getFrameExposureTime(ICameraFrame* frame);
 
     /**
-     * Get gain settings of the requested frame
+     * Get gain settings of the requested frame (HAL3 only)
      *
      * @param value
      */
-    int32_t getFrameGainValue(ICameraFrame* frame);
+    int32_t getFrameGainValue(ICameraFrame* frame); 
 private:
 
     /**

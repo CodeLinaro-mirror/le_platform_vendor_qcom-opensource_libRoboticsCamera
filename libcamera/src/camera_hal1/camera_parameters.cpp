@@ -1,4 +1,4 @@
-/* Copyright (c) 2015-2016, The Linux Foundation. All rights reserved.
+/* Copyright (c) 2015-2017, The Linux Foundation. All rights reserved.
  *
  * Redistribution and use in source and binary forms, with or without
  * modification, are permitted provided that the following conditions are
@@ -27,7 +27,7 @@
  *
  */
 
-#include "CameraParameters.h"
+#include "camera/CameraParameters.h"
 #include "camera_parameters.h"
 #include "camera_log.h"
 #include "qcamera_extensions.h"
@@ -45,7 +45,6 @@ namespace camera
 {
 
 static const int VALUE_SIZE_MAX = 32;
-
 /* helper function to cast the private params to CameraParameters */
 inline static CameraParameters* params_cast(void *priv)
 {
@@ -138,6 +137,7 @@ inline static const char *toHFRMode(VideoFPS fps)
     if (fps == VIDEO_FPS_5X) {
         return VIDEO_HFR_5X;
     }
+    return VIDEO_HFR_OFF;
 }
 
 /**
@@ -160,6 +160,7 @@ inline static VideoFPS toVideoFPS(string hfrMode)
     if (hfrMode == VIDEO_HFR_5X) {
         return VIDEO_FPS_5X;
     }
+    return VIDEO_FPS_1X;
 }
 
 /* writes serialized version of parameters to ostream object
@@ -167,15 +168,10 @@ inline static VideoFPS toVideoFPS(string hfrMode)
 int CameraParams::writeObject(std::ostream& ps) const
 
 {
-    ps << params_cast(priv_)->flatten().c_str();
+    ps << params_cast(priv_)->flatten();
     return 0;
 }
 
-int CameraParams::readObject(char *paramString)
-{
-    params_cast(priv_)->unflatten((const char *)paramString);
-    return 0;
-}
 
 CameraParams::CameraParams()
 {
@@ -204,7 +200,7 @@ int CameraParams::init(ICameraDevice* device)
         goto bail;
     }
 
-    params_cast(priv_)->unflatten((const char *)paramBuf);
+    params_cast(priv_)->unflatten(String8((const char *)paramBuf));
     device_ = device;
 bail:
    free(paramBuf);
@@ -216,9 +212,9 @@ CameraParams::~CameraParams()
     delete params_cast(priv_);
 }
 
-vector<ImageSize> CameraParams::getSupportedPreviewSizes() const
+vector <ImageSize> CameraParams::getSupportedPreviewSizes() const
 {
-    vector<Size> sizes;
+    Vector<Size> sizes;
     vector<ImageSize> imgSizes;
     params_cast(priv_)->getSupportedPreviewSizes(sizes);
     imgSizes.resize(sizes.size());
@@ -245,7 +241,7 @@ ImageSize CameraParams::getPreviewSize() const
 
 vector<ImageSize> CameraParams::getSupportedVideoSizes() const
 {
-    vector<Size> sizes;
+    Vector<Size> sizes;
     vector<ImageSize> imgSizes;
     params_cast(priv_)->getSupportedVideoSizes(sizes);
     imgSizes.resize(sizes.size());
@@ -271,7 +267,7 @@ ImageSize CameraParams::getVideoSize() const
 
 vector<ImageSize> CameraParams::getSupportedPictureSizes() const
 {
-    vector<Size> sizes;
+    Vector<Size> sizes;
     vector<ImageSize> imgSizes;
     const char *sizeStr =
         params_cast(priv_)->get(KEY_QC_SUPPORTED_LIVESNAPSHOT_SIZES);
@@ -309,20 +305,11 @@ string CameraParams::get(const string& key) const
     return str;
 }
 
-int CameraParams::getInt(const string& key) const
-{
-    return params_cast(priv_)->getInt(key.c_str());
-}
-
 void CameraParams::set(const string& key, const string& value)
 {
     return params_cast(priv_)->set(key.c_str(), value.c_str());
 }
 
-void CameraParams::setInt(const string& key, int value)
-{
-    return params_cast(priv_)->set(key.c_str(), value);
-}
 
 vector<string> CameraParams::getSupportedFocusModes() const
 {
@@ -338,7 +325,7 @@ string CameraParams::getFocusMode() const
 
 void CameraParams::setFocusMode(const string& value)
 {
-    params_cast(priv_)->set(CameraParameters::KEY_FOCUS_MODE, value);
+    params_cast(priv_)->set(CameraParameters::KEY_FOCUS_MODE, value.c_str());
 }
 
 vector<string> CameraParams::getSupportedWhiteBalance() const
@@ -355,7 +342,7 @@ string CameraParams::getWhiteBalance() const
 
 void CameraParams::setWhiteBalance(const string& value)
 {
-    params_cast(priv_)->set(CameraParameters::KEY_WHITE_BALANCE, value);
+    params_cast(priv_)->set(CameraParameters::KEY_WHITE_BALANCE, value.c_str());
 }
 
 vector<string> CameraParams::getSupportedISO() const
@@ -372,7 +359,7 @@ string CameraParams::getISO() const
 
 void CameraParams::setISO(const string& value)
 {
-    params_cast(priv_)->set(KEY_QC_ISO_MODE, value);
+    params_cast(priv_)->set(KEY_QC_ISO_MODE, value.c_str());
 }
 
 Range CameraParams::getSupportedSharpness() const
@@ -456,7 +443,7 @@ std::vector<Range> CameraParams::getSupportedPreviewFpsRanges() const
         CameraParameters::KEY_SUPPORTED_PREVIEW_FPS_RANGE));
 
     ranges.resize(strRanges.size());
-    for (int i=0; i<strRanges.size(); i++) {
+    for (vector<Size>::size_type i=0; i<strRanges.size(); i++) {
         rc = sscanf(strRanges[i].c_str(), "%d,%d",
                     &ranges[i].min, &ranges[i].max);
         /* sscanf returns number of arguments successfully assigned.
@@ -472,7 +459,7 @@ std::vector<Range> CameraParams::getSupportedPreviewFpsRanges() const
 
 Range CameraParams::getPreviewFpsRange() const
 {
-    int rc;
+    //int rc;
     Range range;
     params_cast(priv_)->getPreviewFpsRange(&range.min, &range.max);
     range.step = 1;
@@ -493,7 +480,7 @@ std::vector<VideoFPS> CameraParams::getSupportedVideoFps() const
         KEY_QC_SUPPORTED_VIDEO_HIGH_FRAME_RATE_MODES));
 
     values.resize(strValues.size());
-    for (int i=0; i<values.size(); i++) {
+    for (vector<Size>::size_type i=0; i<values.size(); i++) {
         values[i] = toVideoFPS(strValues[i]);
     }
     return values;
@@ -511,7 +498,7 @@ void CameraParams::setVideoFPS(VideoFPS value)
 
 string CameraParams::toString() const
 {
-    return (params_cast(priv_))->flatten();
+    return (params_cast(priv_))->flatten().string();
 }
 
 vector<string> CameraParams::getSupportedPreviewFormats() const
@@ -531,46 +518,46 @@ void CameraParams::setPreviewFormat(const string& value)
     params_cast(priv_)->set(CameraParameters::KEY_PREVIEW_FORMAT,
                             value.c_str());
 }
+void CameraParams::setPictureFormat(const string& value)
+{
+    CAM_ERR("%s:%d setPictureFormat is not implemented for HAL1\n",__func__,__LINE__);
+}
 
 void CameraParams::setManualExposure(int value)
 {
-    std::stringstream value_str;
-    value_str << value;
-    params_cast(priv_)->set(KEY_QC_EXPOSURE_MANUAL,
-                            value_str.str());
+    params_cast(priv_)->set(KEY_QC_EXPOSURE_MANUAL, value);
 }
 
 void CameraParams::setManualGain(int value)
 {
-    std::stringstream value_str;
-    value_str << value;
-    params_cast(priv_)->set(KEY_QC_GAIN_MANUAL,
-                            value_str.str());
+    params_cast(priv_)->set(KEY_QC_GAIN_MANUAL, value);
 }
 
 void CameraParams::setVerticalFlip(bool value)
 {
-    std::stringstream value_str;
-    value_str << value;
-    params_cast(priv_)->set(KEY_QC_VERTICAL_FLIP,
-                            value_str.str());
+    params_cast(priv_)->set(KEY_QC_VERTICAL_FLIP, value);
 }
 
 void CameraParams::setHorizontalMirror(bool value)
 {
-    std::stringstream value_str;
-    value_str << value;
-    params_cast(priv_)->set(KEY_QC_HORIZONTAL_MIRROR,
-                            value_str.str());
+    params_cast(priv_)->set(KEY_QC_HORIZONTAL_MIRROR, value);
 }
 
 void CameraParams::setStatsLoggingMask(int value)
 {
-    std::stringstream value_str;
-    value_str << value;
-    params_cast(priv_)->set(KEY_QC_STATS_LOGGING_MASK,
-                            value_str.str());
+    params_cast(priv_)->set(KEY_QC_STATS_LOGGING_MASK, value);
 }
 
+uint64_t CameraParams::getFrameExposureTime(ICameraFrame* frame)
+{
+    CAM_ERR("%s:%d getFrameExposureTime is not implemented for HAL1\n",__func__,__LINE__);
+    return 0;
+}
+
+int32_t CameraParams::getFrameGainValue(ICameraFrame* frame)
+{
+	CAM_ERR("%s:%d getFrameGainValue is not implemented for HAL1\n",__func__,__LINE__);
+   	return 0;
+}
 } /* namespace camera */
 
