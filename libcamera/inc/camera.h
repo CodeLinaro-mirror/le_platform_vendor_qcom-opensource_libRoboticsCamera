@@ -382,7 +382,7 @@ public:
      *
      * @return int
      */
-    virtual int takePicture() = 0;
+    virtual int takePicture(uint32_t num_images = 1) = 0;
 
 
     virtual void sendFaceDetectCommand(bool turn_on) {};

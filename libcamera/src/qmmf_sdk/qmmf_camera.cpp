@@ -121,7 +121,6 @@ static bool isOpen(int id)
 
 int getNumberOfCameras()
 {
-  
     camera_module_t* mod = getCameraHalModule();
     if (!mod) {
         CAM_ERR("failed");
@@ -432,9 +431,9 @@ void qmmfCAMERA::unsubscribe(uint32_t eventMask)
  
 }
 
-int qmmfCAMERA::takePicture()
+int qmmfCAMERA::takePicture(uint32_t num_images)
 {
-	qmmfTakeSnapshot();
+	qmmfTakeSnapshot(num_images);
     return EXIT_SUCCESS;
 }
 
@@ -598,15 +597,12 @@ status_t qmmfCAMERA::qmmfStopCamera() {
   return ret;
 }
 
-status_t qmmfCAMERA::qmmfTakeSnapshot() {
+status_t qmmfCAMERA::qmmfTakeSnapshot(uint32_t num_images) {
 
   CAM_INFO("%s:%s: Enter", TAG, __func__);
   int32_t ret = EXIT_SUCCESS;
-
-  uint32_t num_images = 1;
-
-
-      ImageCaptureCb cb = [&] (uint32_t camera_id_, uint32_t image_count,
+  
+        ImageCaptureCb cb = [&] (uint32_t camera_id_, uint32_t image_count,
                                BufferDescriptor buffer, MetaData meta_data)
 	  { qmmfSnapshotCb(camera_id_, image_count, buffer, meta_data); };
 
@@ -620,8 +616,7 @@ status_t qmmfCAMERA::qmmfTakeSnapshot() {
       for (uint32_t i = 0; i < num_images; i++) {
 		meta_array.push_back(qmmf_camera_params_.static_default_meta_info);
       }
-
-	ret = recorder_.CaptureImage(camera_id_, qmmf_camera_params_.snapshot_image_param, num_images, meta_array, cb);
+    ret = recorder_.CaptureImage(camera_id_, qmmf_camera_params_.snapshot_image_param, num_images, meta_array, cb);
       if(ret != 0) {
 		CAM_PRINT("%s:%s CaptureImage Failed!!", TAG, __func__);
       }
@@ -836,7 +831,6 @@ void qmmfCAMERA::qmmfSnapshotCb(uint32_t camera_id,
 	CameraMetadata result;
 #ifdef ENABLE_SNAPSHOT_PER_FRAME_METADATA
 	int findCameraMetaDataCount = 0;
-
 	while ( findCameraMetaDataCount < FRAME_METADATA_WAIT_MAX_ATTEMPT) {
 		result_metadata_cache_mutex_.lock();
 		auto it = result_metadata_cache_.find(buffer.timestamp);
@@ -865,7 +859,6 @@ void qmmfCAMERA::qmmfSnapshotCb(uint32_t camera_id,
     }
   }
 #else 
-
 	  /* notify each listener */
 	  for (unsigned int i=0; i < this->listeners_.size(); i++) {
 		  qmmfCameraFrame::dispatchFrame(this->listeners_[i],&recorder_ ,buffer, \
