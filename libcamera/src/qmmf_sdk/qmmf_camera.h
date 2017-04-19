@@ -127,7 +127,7 @@ public:
 #define NH_NUM_FDS 1
 #define NH_NUM_INTS 5
 #define FRAME_METADATA_WAIT_US 250
-#define FRAME_METADATA_WAIT_MAX_ATTEMPT 5
+#define FRAME_METADATA_WAIT_MAX_ATTEMPT 15
 
 class qmmfCameraFrame : public ICameraFrame
 {

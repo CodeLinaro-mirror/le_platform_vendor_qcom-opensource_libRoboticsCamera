@@ -495,9 +495,9 @@ void CameraParams::setPreviewFormat(const string& value)
 {
 	params_cast(priv_)->mutexLock();
 	if (FORMAT_RAW12 == value) {
-		params_cast(priv_)->track_params_ptr[CAMERA_QMMF_TRACK_PREVIEW]->format_type = VideoFormat::kBayerRDI12BIT;
+		params_cast(priv_)->track_params_ptr[CAMERA_QMMF_TRACK_PREVIEW]->format_type = VideoFormat::kBayerRDI;
 	} else if (FORMAT_RAW10 == value) {
-		params_cast(priv_)->track_params_ptr[CAMERA_QMMF_TRACK_PREVIEW]->format_type = VideoFormat::kBayerRDI10BIT;
+		params_cast(priv_)->track_params_ptr[CAMERA_QMMF_TRACK_PREVIEW]->format_type = VideoFormat::kBayerRDI;
 	} else if (FORMAT_NV12_VENUS == value) {
 		params_cast(priv_)->track_params_ptr[CAMERA_QMMF_TRACK_PREVIEW]->format_type = qmmf::VideoFormat::kYUV;
 	} else{
@@ -511,7 +511,7 @@ void CameraParams::setPictureFormat(const string& value)
 {
 	params_cast(priv_)->mutexLock();
 	if (FORMAT_RAW10 == value) {
-		params_cast(priv_)->snapshot_image_param.image_format = ImageFormat::kBayerRDI10BIT;
+		params_cast(priv_)->snapshot_image_param.image_format = ImageFormat::kBayerRDI;
 	} else if (FORMAT_JPEG == value) {
 		params_cast(priv_)->snapshot_image_param.image_format = ImageFormat::kJPEG;
 	} else if (FORMAT_NV12 == value) {
