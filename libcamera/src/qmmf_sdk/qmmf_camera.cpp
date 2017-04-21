@@ -58,6 +58,14 @@
 #define CAM_DBG CAM_PRINT
 #endif
 
+#ifdef LIBCAM_LOG_LEVEL_KPI
+uint32_t libcam_kpi_debug_mask = LIBCAM_KPI_DISABLE;
+// Dump four frames timestamp in each minute
+uint32_t libcam_kpi_round_frame_cnt = 1800;
+static uint32_t preview_frame_cnt = 0;
+static uint32_t video_frame_cnt = 0;
+static uint32_t picture_frame_cnt = 0;
+#endif
 
 using namespace std;
 
@@ -231,14 +239,23 @@ void qmmfCameraFrame::dispatchFrame(ICameraListener* listener,
     switch (frame->track_id_) {
       case CAMERA_QMMF_TRACK_PREVIEW:
           frame->type_ = CAMERA_QMMF_TRACK_PREVIEW;
+#ifdef LIBCAM_LOG_LEVEL_KPI
+          LIBCAM_KPI_DUMP_FRAME_TS(preview_frame_cnt, "dispatchFrame:CAMERA_FRAME_PREVIEW");
+#endif
           listener->onPreviewFrame(static_cast<ICameraFrame*>(frame));
           break;
       case CAMERA_QMMF_TRACK_VIDEO:
           frame->type_ = CAMERA_QMMF_TRACK_VIDEO;
+#ifdef LIBCAM_LOG_LEVEL_KPI
+          LIBCAM_KPI_DUMP_FRAME_TS(video_frame_cnt, "dispatchFrame:CAMERA_FRAME_VIDEO");
+#endif
           listener->onVideoFrame(static_cast<ICameraFrame*>(frame));
           break;
       case CAMERA_QMMF_TRACK_PICTURE:
           frame->type_ = CAMERA_QMMF_TRACK_PICTURE;
+#ifdef LIBCAM_LOG_LEVEL_KPI
+          LIBCAM_KPI_DUMP_FRAME_TS(picture_frame_cnt, "dispatchFrame:CAMERA_FRAME_PICTURE");
+#endif
           listener->onPictureFrame(static_cast<ICameraFrame*>(frame));
           break;
       default:
@@ -277,14 +294,23 @@ void qmmfCameraFrame::dispatchFrame(ICameraListener* listener,
     switch (frame->track_id_) {
       case CAMERA_QMMF_TRACK_PREVIEW:
           frame->type_ = CAMERA_QMMF_TRACK_PREVIEW;
+#ifdef LIBCAM_LOG_LEVEL_KPI
+          LIBCAM_KPI_DUMP_FRAME_TS(preview_frame_cnt, "dispatchFrame:CAMERA_FRAME_PREVIEW");
+#endif
           listener->onPreviewFrame(static_cast<ICameraFrame*>(frame));
           break;
       case CAMERA_QMMF_TRACK_VIDEO:
           frame->type_ = CAMERA_QMMF_TRACK_VIDEO;
+#ifdef LIBCAM_LOG_LEVEL_KPI
+          LIBCAM_KPI_DUMP_FRAME_TS(video_frame_cnt, "dispatchFrame:CAMERA_FRAME_VIDEO");
+#endif
           listener->onVideoFrame(static_cast<ICameraFrame*>(frame));
           break;
       case CAMERA_QMMF_TRACK_PICTURE:
           frame->type_ = CAMERA_QMMF_TRACK_PICTURE;
+#ifdef LIBCAM_LOG_LEVEL_KPI
+          LIBCAM_KPI_DUMP_FRAME_TS(picture_frame_cnt, "dispatchFrame:CAMERA_FRAME_PICTURE");
+#endif
           listener->onPictureFrame(static_cast<ICameraFrame*>(frame));
           break;
       default:
@@ -486,7 +512,9 @@ int ICameraDevice::createInstance(int index, ICameraDevice** device)
 {
     int rc = 0;
     qmmfCAMERA* me = NULL;
-
+#ifdef LIBCAM_LOG_LEVEL_KPI
+    LIBCAM_KPI_GET_MASK();
+#endif
     if (isOpen(index) == true) {
         rc = EBUSY;
         goto bail;
