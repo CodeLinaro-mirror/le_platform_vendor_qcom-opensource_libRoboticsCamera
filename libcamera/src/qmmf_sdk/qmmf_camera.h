@@ -288,7 +288,7 @@ public:
 	void qmmfTrackEventCB(uint32_t track_id, EventType event_type, void *event_data,
 					 size_t event_data_size);
 	void qmmfTrackDataCB(uint32_t track_id, std::vector<BufferDescriptor> buffers,
-					std::vector<MetaData> meta_buffers);
+				std::vector<MetaData> meta_buffers);
 };
 
 } /* namespace camera */

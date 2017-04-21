@@ -205,7 +205,6 @@ void qmmfCameraFrame::dispatchFrame(ICameraListener* listener,
 								  uint32_t camera_id,
                                   uint32_t  session_id, uint32_t  track_id)
 {
-
     if (meta_buffers.size()==0 || buffers.size()==0 ) {
         CAM_ERR("%s:%d Error : buffer is empty ",__func__, __LINE__);
         return;
@@ -257,7 +256,6 @@ void qmmfCameraFrame::dispatchFrame(ICameraListener* listener,
 							   uint32_t camera_id,
 							   uint32_t  session_id, uint32_t  track_id)
 {
-
     qmmfCameraFrame *frame = new qmmfCameraFrame(buffer.fd,buffer.size);
     assert(frame != NULL);
     frame->recorder_ = recorder;
@@ -792,27 +790,18 @@ status_t qmmfCAMERA::qmmfDeleteSession() {
 
 void qmmfCAMERA::CameraResultCallbackHandler(uint32_t camera_id,
                                                 const CameraMetadata &result) {
-	uint64_t frameTimestamp = 0; 
-    //std::pair<std::map<const uint64_t,CameraMetadata>::iterator,bool> ret;
-    camera_metadata_ro_entry entry;
-
-    entry = result.find(ANDROID_SENSOR_TIMESTAMP);
-	if (0 < entry.count) {
-        frameTimestamp = entry.data.i64[0];
-	}else{
-        CAM_ERR("Did not find timestamp metadata");
-        assert(1);
-    }
+  uint32_t meta_frame_number =
+      result.find(ANDROID_REQUEST_FRAME_COUNT).data.i32[0];
 
     result_metadata_cache_mutex_.lock();
     if (result_metadata_cache_.size() >= 120) {
         result_metadata_cache_.erase(result_metadata_cache_.begin());
     }
 
-    auto ret = result_metadata_cache_.insert((result_metadata_cache_.end())--,std::pair<const uint64_t,CameraMetadata>(frameTimestamp,result));
+    auto ret = result_metadata_cache_.insert((result_metadata_cache_.end())--,std::pair<const uint64_t,CameraMetadata>(meta_frame_number,result));
     if (ret == result_metadata_cache_.end()) 
     {
-        CAM_ERR("%s:%d Could not store result metadata : frame_ts = %lld",__func__,__LINE__ , frameTimestamp );
+        CAM_ERR("%s:%d Could not store result metadata : frame_ts = %d",__func__,__LINE__ , meta_frame_number );
         assert(0);
     }else{
         CAM_DBG("ResultCB : A_TS = %lld Exp_t =  %lld \n", result.find(ANDROID_SENSOR_TIMESTAMP).data.i64[0] \
@@ -905,14 +894,22 @@ void qmmfCAMERA::qmmfTrackDataCB(uint32_t track_id, std::vector<BufferDescriptor
   CAM_DBG("%s:%s: Enter \n", TAG, __func__);
 
   CameraMetadata meta;
-  //printf("%s:%s: Enter track_id(%dd)\n", TAG, __func__, track_id);
   CameraMetadata result;
   int findCameraMetaDataCount = 0;
+  uint32_t meta_frame_number = 0;
+
+  for (uint32_t i=0; i< meta_buffers.size();i++){
+    MetaData meta_data = meta_buffers[i];
+    if (meta_data.meta_flag &
+        static_cast<uint32_t>(MetaParamType::kCamMetaFrameNumber)){
+      meta_frame_number = meta_buffers[i].cam_meta_frame_number;
+    }
+  }
 
   for (uint32_t i = 0; i < meta_buffers.size(); ++i) {
 	    while ( findCameraMetaDataCount < FRAME_METADATA_WAIT_MAX_ATTEMPT) {
             result_metadata_cache_mutex_.lock();
-            auto it = result_metadata_cache_.find(buffers[i].timestamp);
+            auto it = result_metadata_cache_.find(meta_frame_number);
 		    if (it == result_metadata_cache_.end()){
                 ++findCameraMetaDataCount;
                 result_metadata_cache_mutex_.unlock();
@@ -926,12 +923,11 @@ void qmmfCAMERA::qmmfTrackDataCB(uint32_t track_id, std::vector<BufferDescriptor
 	  
       if (findCameraMetaDataCount >= FRAME_METADATA_WAIT_MAX_ATTEMPT)
       {
-          CAM_ERR("Preview CB : ------- Element not found %lld -----------",buffers[i].timestamp );
-          //assert(0);
+          CAM_ERR("Preview CB : ------- Element not found %d -----------",meta_frame_number);
       }else{
-		  CAM_DBG("ResultCB : TS = %lld  A_TS = %lld Exp_t =  %lld \n",buffers[i].timestamp, \
-														 result.find(ANDROID_SENSOR_TIMESTAMP).data.i64[0] , \
-                                                         result.find(ANDROID_SENSOR_EXPOSURE_TIME).data.i64[0]);
+		  CAM_DBG("ResultCB : Frame# = %lld  A_TS = %lld Exp_t =  %lld \n",meta_frame_number, \
+						 result.find(ANDROID_SENSOR_TIMESTAMP).data.i64[0] , \
+                                                 result.find(ANDROID_SENSOR_EXPOSURE_TIME).data.i64[0]);
           /* Here the assumption is that each callback returns only buffer in the BufferDescriptor*/
           /* notify each listener */
           for (unsigned int i=0; i < this->listeners_.size(); i++) {
