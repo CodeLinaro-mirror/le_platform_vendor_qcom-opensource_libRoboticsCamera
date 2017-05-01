@@ -108,6 +108,7 @@ const std::string ISO_1600 = "ISO1600";
 const std::string ISO_3200 = "ISO3200";
 
 /* White Balance values */
+const std::string WHITE_BALANCE_OFF = "off";
 const std::string WHITE_BALANCE_AUTO = "auto";
 const std::string WHITE_BALANCE_INCANDESCENT = "incandescent";
 const std::string WHITE_BALANCE_FLUORESCENT = "fluorescent";

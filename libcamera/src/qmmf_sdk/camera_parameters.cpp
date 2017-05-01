@@ -243,6 +243,33 @@ std::map<std::string,camera_metadata_enum_android_control_af_mode> camString2AFM
     {"edof" , ANDROID_CONTROL_AF_MODE_EDOF}
 };
 
+std::map<camera_metadata_enum_android_control_awb_mode,std::string> camAWBModeEnum2StringMap =
+{
+    {ANDROID_CONTROL_AWB_MODE_OFF, WHITE_BALANCE_OFF },
+    {ANDROID_CONTROL_AWB_MODE_AUTO, WHITE_BALANCE_AUTO },
+    {ANDROID_CONTROL_AWB_MODE_INCANDESCENT, WHITE_BALANCE_INCANDESCENT },
+    {ANDROID_CONTROL_AWB_MODE_FLUORESCENT, WHITE_BALANCE_FLUORESCENT },
+    {ANDROID_CONTROL_AWB_MODE_WARM_FLUORESCENT, WHITE_BALANCE_WARM_FLUORESCENT } ,
+    {ANDROID_CONTROL_AWB_MODE_DAYLIGHT, WHITE_BALANCE_DAYLIGHT },
+    {ANDROID_CONTROL_AWB_MODE_CLOUDY_DAYLIGHT, WHITE_BALANCE_CLOUDY_DAYLIGHT } ,
+    {ANDROID_CONTROL_AWB_MODE_TWILIGHT, WHITE_BALANCE_TWILIGHT},
+    {ANDROID_CONTROL_AWB_MODE_SHADE, WHITE_BALANCE_SHADE }
+};
+
+std::map<std::string,camera_metadata_enum_android_control_awb_mode> camString2AWBModeEnumMap =
+{
+    {WHITE_BALANCE_OFF, ANDROID_CONTROL_AWB_MODE_OFF },
+    {WHITE_BALANCE_AUTO, ANDROID_CONTROL_AWB_MODE_AUTO },
+    {WHITE_BALANCE_INCANDESCENT, ANDROID_CONTROL_AWB_MODE_INCANDESCENT },
+    {WHITE_BALANCE_FLUORESCENT, ANDROID_CONTROL_AWB_MODE_FLUORESCENT },
+    {WHITE_BALANCE_WARM_FLUORESCENT, ANDROID_CONTROL_AWB_MODE_WARM_FLUORESCENT } ,
+    {WHITE_BALANCE_DAYLIGHT, ANDROID_CONTROL_AWB_MODE_DAYLIGHT },
+    {WHITE_BALANCE_CLOUDY_DAYLIGHT, ANDROID_CONTROL_AWB_MODE_CLOUDY_DAYLIGHT } ,
+    {WHITE_BALANCE_TWILIGHT, ANDROID_CONTROL_AWB_MODE_TWILIGHT },
+    {WHITE_BALANCE_SHADE, ANDROID_CONTROL_AWB_MODE_SHADE }
+};
+
+
 vector<string> CameraParams::getSupportedFocusModes() const
 {
     vector<string> focusModes;
@@ -310,19 +337,68 @@ void CameraParams::setFocusMode(const string& value)
 
 vector<string> CameraParams::getSupportedWhiteBalance() const
 {
-    vector<string> string_vector_temp;
-    return string_vector_temp;
+    vector<string> awb_modes;
+
+	params_cast(priv_)->mutexLock();
+	camera_metadata_entry_t entry;
+	if (params_cast(priv_)->static_default_meta_info.exists(ANDROID_CONTROL_AWB_AVAILABLE_MODES)) {
+	   entry = params_cast(priv_)->static_default_meta_info.find(ANDROID_CONTROL_AWB_AVAILABLE_MODES);
+	   for (uint32_t i = 0 ; i < entry.count; i++) {
+		 auto it = camAWBModeEnum2StringMap.find(static_cast<camera_metadata_enum_android_control_awb_mode>(entry.data.u8[i]));
+				 if (it!=camAWBModeEnum2StringMap.end()) {
+					CAM_DBG("%s:%d AWB mode %d currently supported.",__func__,__LINE__,entry.data.u8[i]);
+			 awb_modes.emplace_back(it->second);
+		 }else{
+			 CAM_ERR("%s:%d AWB mode %d currently not supported.",__func__,__LINE__,entry.data.u8[i]);
+		 }
+	   }
+	 }else{
+	   CAM_ERR("%s:%d ANDROID_CONTROL_AWB_AVAILABLE_MODES does not exist",__func__,__LINE__);
+	}
+	params_cast(priv_)->mutexUnlock();
+    return awb_modes;
 }
 
 string CameraParams::getWhiteBalance() const
 {
     string str;
+	camera_metadata_enum_android_control_awb_mode awb_mode;
+
+      params_cast(priv_)->mutexLock();
+	 /* Can do some camera params initialization here */
+	 if ( (params_cast(priv_)->static_session_meta_info.exists(ANDROID_CONTROL_AWB_MODE)) ){
+	   awb_mode = static_cast<camera_metadata_enum_android_control_awb_mode>(params_cast(priv_)->static_session_meta_info.find(ANDROID_CONTROL_AWB_MODE).data.u8[0]);
+		auto it = camAWBModeEnum2StringMap.find(awb_mode);
+		if (it != camAWBModeEnum2StringMap.end()) {
+			str = it->second;
+			CAM_DBG("%s:%s:%d Get AWB mode : %d - %s   \n",TAG,__func__,__LINE__,awb_mode,str.c_str());
+		}else{
+			CAM_ERR("%s:%d Unknown AWB mode: %d \n",__func__,__LINE__,awb_mode);
+		}
+	 }
+	 params_cast(priv_)->mutexUnlock();
     return str;
 }
 
 void CameraParams::setWhiteBalance(const string& value)
 {
-    return;
+	uint8_t awb_mode;
+	auto it = camString2AWBModeEnumMap.find(value);
+	if (it != camString2AWBModeEnumMap.end()) {
+		awb_mode = it->second;
+		params_cast(priv_)->mutexLock();
+		/* Can do some camera params initialization here */
+		if ( (params_cast(priv_)->static_session_meta_info.exists(ANDROID_CONTROL_AWB_MODE)) ){
+		  //awb_mode = params_cast(priv_)->static_session_meta_info.find(ANDROID_CONTROL_AWB_MODE).data.u8[0];
+		  params_cast(priv_)->static_session_meta_info.update(ANDROID_CONTROL_AWB_MODE, &awb_mode, 1);
+		  CAM_DBG("%s:%s:%d Set AWB mode : %d - %s \n",TAG,__func__,__LINE__,awb_mode,value.c_str());
+		  params_cast(priv_)->static_session_meta_info_updated_flag = true;
+		}
+		params_cast(priv_)->mutexUnlock();
+	}else{
+		CAM_ERR("%s:%d Invalid Focus mode: %s \n",__func__,__LINE__, value.c_str());
+	}
+	return;
 }
 
 vector<string> CameraParams::getSupportedISO() const
