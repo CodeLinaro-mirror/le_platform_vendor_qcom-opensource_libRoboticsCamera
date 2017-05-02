@@ -269,6 +269,21 @@ std::map<std::string,camera_metadata_enum_android_control_awb_mode> camString2AW
     {WHITE_BALANCE_SHADE, ANDROID_CONTROL_AWB_MODE_SHADE }
 };
 
+std::map<camera_metadata_enum_android_edge_mode,std::string> camEDGEModeEnum2StringMap =
+{
+    {ANDROID_EDGE_MODE_OFF, EDGE_OFF },
+    {ANDROID_EDGE_MODE_FAST, EDGE_FAST },
+    {ANDROID_EDGE_MODE_HIGH_QUALITY, EDGE_HIGH_QUALITY },
+    {ANDROID_EDGE_MODE_ZERO_SHUTTER_LAG, EDGE_ZERO_SHUTTER_LAG }
+};
+
+std::map<std::string,camera_metadata_enum_android_edge_mode> camString2EDGEModeEnumMap =
+{
+    {EDGE_OFF, ANDROID_EDGE_MODE_OFF },
+    {EDGE_FAST, ANDROID_EDGE_MODE_FAST },
+    {EDGE_HIGH_QUALITY, ANDROID_EDGE_MODE_HIGH_QUALITY },
+    {EDGE_ZERO_SHUTTER_LAG, ANDROID_EDGE_MODE_ZERO_SHUTTER_LAG }
+};
 
 vector<string> CameraParams::getSupportedFocusModes() const
 {
@@ -416,6 +431,72 @@ string CameraParams::getISO() const
 void CameraParams::setISO(const string& value)
 {
     return;
+}
+
+vector<string> CameraParams::getSupportedSharpnessMode() const
+{
+    vector<string> edge_modes;
+
+	params_cast(priv_)->mutexLock();
+	camera_metadata_entry_t entry;
+	if (params_cast(priv_)->static_default_meta_info.exists(ANDROID_EDGE_AVAILABLE_EDGE_MODES)) {
+	   entry = params_cast(priv_)->static_default_meta_info.find(ANDROID_EDGE_AVAILABLE_EDGE_MODES);
+	   for (uint32_t i = 0 ; i < entry.count; i++) {
+		 auto it = camEDGEModeEnum2StringMap.find(static_cast<camera_metadata_enum_android_edge_mode>(entry.data.u8[i]));
+				 if (it!=camEDGEModeEnum2StringMap.end()) {
+					CAM_DBG("%s:%d EDGE mode %d currently supported.",__func__,__LINE__,entry.data.u8[i]);
+			 edge_modes.emplace_back(it->second);
+		 }else{
+			 CAM_ERR("%s:%d EDGE mode %d currently not supported.",__func__,__LINE__,entry.data.u8[i]);
+		 }
+	   }
+	 }else{
+	   CAM_ERR("%s:%d ANDROID_EDGE_MODE does not exist",__func__,__LINE__);
+	}
+	params_cast(priv_)->mutexUnlock();
+    return edge_modes;
+}
+
+string CameraParams::getSharpnessMode() const
+{
+    string str;
+	camera_metadata_enum_android_edge_mode edge_mode;
+
+      params_cast(priv_)->mutexLock();
+	 /* Can do some camera params initialization here */
+	 if ( (params_cast(priv_)->static_session_meta_info.exists(ANDROID_EDGE_MODE)) ){
+	   edge_mode = static_cast<camera_metadata_enum_android_edge_mode>(params_cast(priv_)->static_session_meta_info.find(ANDROID_EDGE_MODE).data.u8[0]);
+		auto it = camEDGEModeEnum2StringMap.find(edge_mode);
+		if (it != camEDGEModeEnum2StringMap.end()) {
+			str = it->second;
+			CAM_DBG("%s:%s:%d Get EDGE mode : %d - %s   \n",TAG,__func__,__LINE__,edge_mode,str.c_str());
+		}else{
+			CAM_ERR("%s:%d Unknown EDGE mode: %d \n",__func__,__LINE__,edge_mode);
+		}
+	 }
+	 params_cast(priv_)->mutexUnlock();
+    return str;
+}
+
+void CameraParams::setSharpnessMode(const string& value)
+{
+	uint8_t edge_mode;
+	auto it = camString2EDGEModeEnumMap.find(value);
+	if (it != camString2EDGEModeEnumMap.end()) {
+		edge_mode = it->second;
+		params_cast(priv_)->mutexLock();
+		/* Can do some camera params initialization here */
+		if ( (params_cast(priv_)->static_session_meta_info.exists(ANDROID_EDGE_MODE)) ){
+		  //edge_mode = params_cast(priv_)->static_session_meta_info.find(ANDROID_EDGE_MODE).data.u8[0];
+		  params_cast(priv_)->static_session_meta_info.update(ANDROID_EDGE_MODE, &edge_mode, 1);
+		  CAM_DBG("%s:%s:%d Set EDGE mode : %d - %s \n",TAG,__func__,__LINE__,edge_mode,value.c_str());
+		  params_cast(priv_)->static_session_meta_info_updated_flag = true;
+		}
+		params_cast(priv_)->mutexUnlock();
+	}else{
+		CAM_ERR("%s:%d Invalid EDGE mode: %s \n",__func__,__LINE__, value.c_str());
+	}
+	return;
 }
 
 Range CameraParams::getSupportedSharpness() const

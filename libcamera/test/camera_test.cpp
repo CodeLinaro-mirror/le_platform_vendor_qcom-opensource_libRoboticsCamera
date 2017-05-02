@@ -141,6 +141,9 @@ struct CameraCaps
 {
     vector<ImageSize> pSizes, vSizes, picSizes;
     vector<string> focusModes, wbModes, isoModes;
+#if defined(_HAL3_CAMERA_)
+    vector<string> edgeModes;
+#endif
     Range brightness, sharpness, contrast;
     vector<Range> previewFpsRanges;
     vector<VideoFPS> videoFpsValues;
@@ -301,9 +304,12 @@ int CameraTest::initialize(int camId)
     caps_.picSizes = params_.getSupportedPictureSizes();
     caps_.focusModes = params_.getSupportedFocusModes();
     caps_.wbModes = params_.getSupportedWhiteBalance();
+#if defined(_HAL3_CAMERA_)
+    caps_.edgeModes= params_.getSupportedSharpnessMode();
+#endif
     caps_.isoModes = params_.getSupportedISO();
     caps_.brightness = params_.getSupportedBrightness();
-    caps_.sharpness = params_.getSupportedSharpness();
+        caps_.sharpness = params_.getSupportedSharpness();
     caps_.contrast = params_.getSupportedContrast();
     caps_.previewFpsRanges = params_.getSupportedPreviewFpsRanges();
     caps_.videoFpsValues = params_.getSupportedVideoFps();
@@ -540,6 +546,12 @@ int CameraTest::printCapabilities()
     printf("available brightness values:\n");
     printf("min=%d, max=%d, step=%d\n", caps_.brightness.min,
            caps_.brightness.max, caps_.brightness.step);
+#if defined(_HAL3_CAMERA_)
+    printf("available EDGE modes:\n");
+    for (size_t i = 0; i < caps_.edgeModes.size(); i++) {
+        printf("%d: %s\n", i, caps_.edgeModes[i].c_str());
+    }
+#endif    
     printf("available sharpness values:\n");
     printf("min=%d, max=%d, step=%d\n", caps_.sharpness.min,
            caps_.sharpness.max, caps_.sharpness.step);

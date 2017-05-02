@@ -119,6 +119,14 @@ const std::string WHITE_BALANCE_TWILIGHT = "twilight";
 const std::string WHITE_BALANCE_SHADE = "shade";
 const std::string WHITE_BALANCE_MANUAL_CCT = "manual-cct";
 
+#if defined(_HAL3_CAMERA_)
+ /* Sharpness values*/
+const std::string EDGE_OFF = "off";
+const std::string EDGE_FAST = "fast";
+const std::string EDGE_HIGH_QUALITY = "highquality";
+const std::string EDGE_ZERO_SHUTTER_LAG = "zsl";
+#endif
+
 enum StatsLoggingMask {
     STATS_NO_LOG           = 0,
     STATS_AEC_LOG_MASK     = (1 << 0),
@@ -314,7 +322,28 @@ public:
      * @param value
      */
     void setISO(const std::string& value);
+#if defined(_HAL3_CAMERA_)
+    /**
+     * get a list of supported Sharpness modes
+     *
+     * @return vector<string> : Sharpness values
+     */
+    std::vector<std::string> getSupportedSharpnessMode() const;
 
+    /**
+     * get current value of Sharpness mode
+     *
+     * @return std::string
+     */
+    std::string getSharpnessMode() const;
+
+    /**
+     * set Sharpness mode value
+     *
+     * @param value
+     */
+    void setSharpnessMode(const std::string& value);
+#endif
     /**
      * get a range of supported sharpness values
      *
