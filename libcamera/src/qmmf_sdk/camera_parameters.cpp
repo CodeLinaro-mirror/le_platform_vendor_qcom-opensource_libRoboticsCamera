@@ -40,6 +40,7 @@
 
 using namespace std;
 using namespace android;
+using namespace qcamera;
 
 namespace camera
 {
@@ -501,18 +502,69 @@ void CameraParams::setSharpnessMode(const string& value)
 
 Range CameraParams::getSupportedSharpness() const
 {
-    Range range;
-    return range;
+	Range range;
+
+	params_cast(priv_)->mutexLock();
+	camera_metadata_entry_t entry;
+	if (static_cast<bool>(params_cast(priv_)->static_default_meta_info.find(ANDROID_EDGE_MODE).data.u8[0]) != ANDROID_EDGE_MODE_OFF) {
+		   /* Switching EDGE mode to OFF for sharpness to take effect*/
+		const uint8_t edge_mode = ANDROID_EDGE_MODE_OFF;
+		params_cast(priv_)->static_session_meta_info.update(ANDROID_EDGE_MODE, &edge_mode, 1);
+
+		entry = params_cast(priv_)->static_default_meta_info.find(QCAMERA3_SHARPNESS_RANGE);
+		range.min = entry.data.i32[0];
+		range.max = entry.data.i32[1];
+		CAM_ERR("%s:%d range.min:%d range.max:%d ",__func__,__LINE__,range.min,range.max);
+	}else{
+		CAM_ERR("%s:%d ANDROID_CONTROL_AWB_AVAILABLE_MODES does not exist",__func__,__LINE__);
+	}
+	params_cast(priv_)->mutexUnlock();
+	return range;
 }
 
 int CameraParams::getSharpness() const
 {
-    return 1;
+    int32_t strength;
+
+      params_cast(priv_)->mutexLock();
+	 /* Can do some camera params initialization here */
+	 //if ( (params_cast(priv_)->static_session_meta_info.exists(ANDROID_EDGE_MODE).data.u8[0] != ANDROID_EDGE_MODE_OFF) ) {
+     if (static_cast<bool>(params_cast(priv_)->static_default_meta_info.find(ANDROID_EDGE_MODE).data.u8[0]) != ANDROID_EDGE_MODE_OFF) {
+
+		/* Switching EDGE mode to OFF for sharpness to take effect*/
+		const uint8_t edge_mode = ANDROID_EDGE_MODE_OFF;
+		params_cast(priv_)->static_session_meta_info.update(ANDROID_EDGE_MODE, &edge_mode, 1);
+
+		if (params_cast(priv_)->static_default_meta_info.exists(QCAMERA3_SHARPNESS_STRENGTH)) {
+		    strength = params_cast(priv_)->static_default_meta_info.find(QCAMERA3_SHARPNESS_STRENGTH).data.i32[0];
+		  }  else {
+		    // In case camera didn't set default.
+		    // Setting the value to MIN possible by default.
+		    strength = params_cast(priv_)->static_default_meta_info.find(QCAMERA3_SHARPNESS_RANGE).data.i32[0];
+         }
+	 }else if (static_cast<bool>(params_cast(priv_)->static_default_meta_info.find(ANDROID_EDGE_MODE).data.u8[0]) == ANDROID_EDGE_MODE_OFF) {
+		strength = static_cast<int32_t>(params_cast(priv_)->static_session_meta_info.find(QCAMERA3_SHARPNESS_STRENGTH).data.i32[0]);
+		}else{
+		CAM_ERR("%s:%d failed to get sharpness range",__func__,__LINE__);
+	 }
+	 params_cast(priv_)->mutexUnlock();
+	CAM_DBG("%s:%d Sharpness strength currently at %d",__func__,__LINE__,strength);
+    return strength;
 }
 
 void CameraParams::setSharpness(int value)
 {
-    //char valStr[VALUE_SIZE_MAX];
+		params_cast(priv_)->mutexLock();
+		/* Can do some camera params initialization here */
+		//if (static_cast<bool>(params_cast(priv_)->static_default_meta_info.find(ANDROID_EDGE_MODE).data.u8[0]) == ANDROID_EDGE_MODE_OFF) {
+		  params_cast(priv_)->static_default_meta_info.update(QCAMERA3_SHARPNESS_STRENGTH, &value, 1);
+		  CAM_ERR("%s:%s:%d Set Sharpness: %d \n",TAG,__func__,__LINE__,value);
+		  params_cast(priv_)->static_session_meta_info_updated_flag = true;
+		/*}else{
+		CAM_ERR("%s:%d Failed to set sharpness_strength, turn Off ANDROID_EDGE_MODE_OFF\n",__func__,__LINE__);
+	}*/
+	params_cast(priv_)->mutexUnlock();
+	return;
 }
 
 Range CameraParams::getSupportedBrightness() const
