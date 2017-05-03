@@ -803,7 +803,7 @@ void qmmfCAMERA::CameraResultCallbackHandler(uint32_t camera_id,
 
     entry = result.find(ANDROID_SENSOR_TIMESTAMP);
 	if (0 < entry.count) {
-        frameTimestamp = *entry.data.i64;
+        frameTimestamp = entry.data.i64[0];
 	}else{
         CAM_ERR("Did not find timestamp metadata");
         assert(1);
@@ -921,7 +921,7 @@ void qmmfCAMERA::qmmfTrackDataCB(uint32_t track_id, std::vector<BufferDescriptor
             result_metadata_cache_mutex_.lock();
             auto it = result_metadata_cache_.find(buffers[i].timestamp);
 		    if (it == result_metadata_cache_.end()){
-                findCameraMetaDataCount--;
+                ++findCameraMetaDataCount;
                 result_metadata_cache_mutex_.unlock();
                 usleep(FRAME_METADATA_WAIT_US);
             }else{
@@ -934,7 +934,7 @@ void qmmfCAMERA::qmmfTrackDataCB(uint32_t track_id, std::vector<BufferDescriptor
       if (findCameraMetaDataCount >= FRAME_METADATA_WAIT_MAX_ATTEMPT)
       {
           CAM_ERR("Preview CB : ------- Element not found %lld -----------",buffers[i].timestamp );
-          assert(0);
+          //assert(0);
       }else{
 		  CAM_DBG("ResultCB : TS = %lld  A_TS = %lld Exp_t =  %lld \n",buffers[i].timestamp, \
 														 result.find(ANDROID_SENSOR_TIMESTAMP).data.i64[0] , \
