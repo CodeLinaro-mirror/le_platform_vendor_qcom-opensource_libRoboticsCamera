@@ -125,6 +125,31 @@ const std::string EDGE_OFF = "off";
 const std::string EDGE_FAST = "fast";
 const std::string EDGE_HIGH_QUALITY = "highquality";
 const std::string EDGE_ZERO_SHUTTER_LAG = "zsl";
+
+/* ToneMap values*/
+const std::string TONEMAP_CONTRAST_CURVE = "contrast";
+const std::string TONEMAP_FAST = "fast";
+const std::string TONEMAP_HIGH_QUALITY = "highquality";
+const std::string TONEMAP_GAMMA_VALUE = "gamma";
+const std::string TONEMAP_PRESET_CURVE = "preset-curve";
+
+#define CAM_MAX_TONEMAP_CURVE_SIZE    512
+
+typedef struct {
+    /* A 1D array of pairs of floats.
+     * Mapping a 0-1 input range to a 0-1 output range.
+     * The input range must be monotonically increasing with N,
+     * and values between entries should be linearly interpolated.
+     * For example, if the array is: [0.0, 0.0, 0.3, 0.5, 1.0, 1.0],
+     * then the input->output mapping for a few sample points would be:
+     * 0 -> 0, 0.15 -> 0.25, 0.3 -> 0.5, 0.5 -> 0.64 */
+    float tonemap_points[CAM_MAX_TONEMAP_CURVE_SIZE][2];
+} cam_tonemap_curve_t;
+
+typedef struct {
+   size_t tonemap_points_cnt;
+   cam_tonemap_curve_t curves[3];
+}Tonemap_RBG;
 #endif
 
 enum StatsLoggingMask {
@@ -343,6 +368,27 @@ public:
      * @param value
      */
     void setSharpnessMode(const std::string& value);
+
+    /**
+     * get a list of supported ToneMap modes
+     *
+     * @return vector<string> : Sharpness values
+     */
+    std::vector<std::string> getSupportedToneMapMode() const;
+
+    /**
+     * get current value of ToneMap mode
+     *
+     * @return std::string
+     */
+    std::string getToneMapMode() const;
+
+    /**
+     * set ToneMap mode value
+     *
+     * @param value
+     */
+    void setToneMapMode(const std::string& value);    
 #endif
     /**
      * get a range of supported sharpness values
@@ -393,6 +439,14 @@ public:
      */
     Range getSupportedContrast() const;
 
+#if defined(_HAL3_CAMERA_)
+    /**
+     * get current contrast tone value
+     *
+     * @return Tonemap_RBG
+     */
+    Tonemap_RBG getContrastTone() const;
+#endif
     /**
      * get current contrast value
      *
@@ -400,6 +454,14 @@ public:
      */
     int getContrast() const;
 
+#if defined(_HAL3_CAMERA_)
+    /**
+     * set contrast tone value
+     *
+     * @param value
+     */
+    void setContrastTone(Tonemap_RBG& tonemap);
+#endif
     /**
      * set contrast value
      *

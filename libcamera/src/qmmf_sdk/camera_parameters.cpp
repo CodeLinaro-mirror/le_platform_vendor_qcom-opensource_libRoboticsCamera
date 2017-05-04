@@ -286,6 +286,24 @@ std::map<std::string,camera_metadata_enum_android_edge_mode> camString2EDGEModeE
     {EDGE_ZERO_SHUTTER_LAG, ANDROID_EDGE_MODE_ZERO_SHUTTER_LAG }
 };
 
+std::map<camera_metadata_enum_android_tonemap_mode,std::string> camToneMapModeEnum2StringMap =
+{
+    {ANDROID_TONEMAP_MODE_CONTRAST_CURVE, TONEMAP_CONTRAST_CURVE },
+    {ANDROID_TONEMAP_MODE_FAST, TONEMAP_FAST },
+    {ANDROID_TONEMAP_MODE_HIGH_QUALITY, TONEMAP_HIGH_QUALITY },
+    {ANDROID_TONEMAP_MODE_GAMMA_VALUE, TONEMAP_GAMMA_VALUE },
+    {ANDROID_TONEMAP_MODE_PRESET_CURVE, TONEMAP_PRESET_CURVE }
+};
+
+std::map<std::string,camera_metadata_enum_android_tonemap_mode> camString2ToneMapModeEnumMap =
+{
+    {TONEMAP_CONTRAST_CURVE, ANDROID_TONEMAP_MODE_CONTRAST_CURVE },
+    {TONEMAP_FAST, ANDROID_TONEMAP_MODE_FAST },
+    {TONEMAP_HIGH_QUALITY, ANDROID_TONEMAP_MODE_HIGH_QUALITY },
+    {TONEMAP_GAMMA_VALUE, ANDROID_TONEMAP_MODE_GAMMA_VALUE },
+    {TONEMAP_PRESET_CURVE, ANDROID_TONEMAP_MODE_PRESET_CURVE }
+};
+
 vector<string> CameraParams::getSupportedFocusModes() const
 {
     vector<string> focusModes;
@@ -554,15 +572,19 @@ int CameraParams::getSharpness() const
 
 void CameraParams::setSharpness(int value)
 {
-		params_cast(priv_)->mutexLock();
+	uint8_t edge_mode;
+
+	edge_mode = static_cast<camera_metadata_enum_android_edge_mode>(params_cast(priv_)->static_session_meta_info.find(ANDROID_EDGE_MODE).data.u8[0]);
+	CAM_DBG("%s:%s:%d Sharpness Mode: %d %d\n",TAG,__func__,__LINE__,edge_mode,ANDROID_EDGE_MODE_OFF);
+	params_cast(priv_)->mutexLock();
 		/* Can do some camera params initialization here */
-		//if (static_cast<bool>(params_cast(priv_)->static_default_meta_info.find(ANDROID_EDGE_MODE).data.u8[0]) == ANDROID_EDGE_MODE_OFF) {
+		if (edge_mode == ANDROID_EDGE_MODE_OFF) {
 		  params_cast(priv_)->static_default_meta_info.update(QCAMERA3_SHARPNESS_STRENGTH, &value, 1);
 		  CAM_ERR("%s:%s:%d Set Sharpness: %d \n",TAG,__func__,__LINE__,value);
 		  params_cast(priv_)->static_session_meta_info_updated_flag = true;
-		/*}else{
+		}else{
 		CAM_ERR("%s:%d Failed to set sharpness_strength, turn Off ANDROID_EDGE_MODE_OFF\n",__func__,__LINE__);
-	}*/
+	}
 	params_cast(priv_)->mutexUnlock();
 	return;
 }
@@ -583,19 +605,175 @@ void CameraParams::setBrightness(int value)
 {
 }
 
+vector<string> CameraParams::getSupportedToneMapMode() const
+{
+    vector<string> tonemap_modes;
+
+	params_cast(priv_)->mutexLock();
+	camera_metadata_entry_t entry;
+	if (params_cast(priv_)->static_default_meta_info.exists(ANDROID_TONEMAP_AVAILABLE_TONE_MAP_MODES)) {
+	   entry = params_cast(priv_)->static_default_meta_info.find(ANDROID_TONEMAP_AVAILABLE_TONE_MAP_MODES);
+	   for (uint32_t i = 0 ; i < entry.count; i++) {
+		 auto it = camToneMapModeEnum2StringMap.find(static_cast<camera_metadata_enum_android_tonemap_mode>(entry.data.u8[i]));
+				 if (it!=camToneMapModeEnum2StringMap.end()) {
+					CAM_ERR("%s:%d ToneMap mode %d currently supported.",__func__,__LINE__,entry.data.u8[i]);
+			 tonemap_modes.emplace_back(it->second);
+		 }else{
+			 CAM_ERR("%s:%d ToneMap mode %d currently not supported.",__func__,__LINE__,entry.data.u8[i]);
+		 }
+	   }
+	 }else{
+	   CAM_ERR("%s:%d ANDROID_TONEMAP_AVAILABLE_TONE_MAP_MODES does not exist",__func__,__LINE__);
+	}
+	params_cast(priv_)->mutexUnlock();
+    return tonemap_modes;
+}
+
+string CameraParams::getToneMapMode() const
+{
+    string str;
+	camera_metadata_enum_android_tonemap_mode tonemap_mode;
+
+      params_cast(priv_)->mutexLock();
+	 /* Can do some camera params initialization here */
+	 if ( (params_cast(priv_)->static_session_meta_info.exists(ANDROID_TONEMAP_MODE)) ){
+	   tonemap_mode = static_cast<camera_metadata_enum_android_tonemap_mode >(params_cast(priv_)->static_session_meta_info.find(ANDROID_TONEMAP_MODE).data.u8[0]);
+		auto it = camToneMapModeEnum2StringMap.find(tonemap_mode);
+		if (it != camToneMapModeEnum2StringMap.end()) {
+			str = it->second;
+			CAM_ERR("%s:%s:%d Get ToneMap mode : %d - %s   \n",TAG,__func__,__LINE__,tonemap_mode,str.c_str());
+		}else{
+			CAM_ERR("%s:%d Unknown ToneMap mode: %d \n",__func__,__LINE__,tonemap_mode);
+		}
+	 }
+	 params_cast(priv_)->mutexUnlock();
+    return str;
+}
+
+void CameraParams::setToneMapMode(const string& value)
+{
+	uint8_t tonemap_mode;
+	auto it = camString2ToneMapModeEnumMap.find(value);
+	if (it != camString2ToneMapModeEnumMap.end()) {
+		tonemap_mode = it->second;
+		params_cast(priv_)->mutexLock();
+		/* Can do some camera params initialization here */
+		if ( (params_cast(priv_)->static_session_meta_info.exists(ANDROID_TONEMAP_MODE)) ){
+		  //tonemap_mode = params_cast(priv_)->static_session_meta_info.find(ANDROID_TONEMAP_MODE).data.u8[0];
+		  params_cast(priv_)->static_session_meta_info.update(ANDROID_TONEMAP_MODE, &tonemap_mode, 1);
+		  CAM_ERR("%s:%s:%d Set ToneMap mode : %d - %s \n",TAG,__func__,__LINE__,tonemap_mode,value.c_str());
+		  params_cast(priv_)->static_session_meta_info_updated_flag = true;
+		}
+		params_cast(priv_)->mutexUnlock();
+	}else{
+		CAM_ERR("%s:%d Invalid ToneMap mode: %s \n",__func__,__LINE__, value.c_str());
+	}
+	return;
+}
+
 Range CameraParams::getSupportedContrast() const
 {
     Range range;
+	CAM_PRINT("%s API is deprecated for this target \n",__func__);
     return range;
 }
-
 int CameraParams::getContrast() const
 {
-    return 1;
+	CAM_PRINT("%s API is deprecated for this target \n",__func__);
+	return EXIT_FAILURE;
 }
 
 void CameraParams::setContrast(int value)
 {
+	CAM_PRINT("%s API is deprecated for this target \n",__func__);
+}
+Tonemap_RBG CameraParams::getContrastTone() const
+{
+	params_cast(priv_)->mutexLock();
+	Tonemap_RBG tonemapCurves;
+
+	if(params_cast(priv_)->static_session_meta_info.exists(ANDROID_TONEMAP_CURVE_BLUE) &&
+		params_cast(priv_)->static_session_meta_info.exists(ANDROID_TONEMAP_CURVE_RED) &&
+		params_cast(priv_)->static_session_meta_info.exists(ANDROID_TONEMAP_CURVE_GREEN)) {
+		CAM_ERR("%s:%d In ANDROID_TONEMAP_CURVE_GREEN\n",__func__,__LINE__);
+	tonemapCurves.tonemap_points_cnt = (params_cast(priv_)->static_session_meta_info.find(ANDROID_TONEMAP_CURVE_GREEN).count)/2;
+	CAM_ERR("%s:%d tonemap_points_cnt %d \n",__func__,__LINE__,tonemapCurves.tonemap_points_cnt);
+		if (tonemapCurves.tonemap_points_cnt > CAM_MAX_TONEMAP_CURVE_SIZE) {
+			CAM_ERR("%s:%d Fatal:tonemap_points_cnt %d exceeds max value of %d",
+							__func__,__LINE__,
+							tonemapCurves.tonemap_points_cnt,
+							CAM_MAX_TONEMAP_CURVE_SIZE);
+			tonemapCurves.tonemap_points_cnt = CAM_MAX_TONEMAP_CURVE_SIZE;
+
+        /* ch0 = G */
+        size_t point = 0;
+        cam_tonemap_curve_t tonemapCurveGreen;
+        for (size_t i = 0; i < tonemapCurves.tonemap_points_cnt; i++) {
+            for (size_t j = 0; j < 2; j++) {
+               tonemapCurveGreen.tonemap_points[i][j] =
+                  params_cast(priv_)->static_session_meta_info.find(ANDROID_TONEMAP_CURVE_GREEN).data.f[point];
+               point++;
+            }
+        }
+        tonemapCurves.curves[0] = tonemapCurveGreen;
+
+        /* ch 1 = B */
+        point = 0;
+        cam_tonemap_curve_t tonemapCurveBlue;
+        for (size_t i = 0; i < tonemapCurves.tonemap_points_cnt; i++) {
+            for (size_t j = 0; j < 2; j++) {
+               tonemapCurveBlue.tonemap_points[i][j] =
+                  params_cast(priv_)->static_session_meta_info.find(ANDROID_TONEMAP_CURVE_BLUE).data.f[point];
+               point++;
+            }
+        }
+        tonemapCurves.curves[1] = tonemapCurveBlue;
+
+        /* ch 2 = R */
+        point = 0;
+        cam_tonemap_curve_t tonemapCurveRed;
+        for (size_t i = 0; i < tonemapCurves.tonemap_points_cnt; i++) {
+            for (size_t j = 0; j < 2; j++) {
+               tonemapCurveRed.tonemap_points[i][j] =
+                  params_cast(priv_)->static_session_meta_info.find(ANDROID_TONEMAP_CURVE_RED).data.f[point];
+               point++;
+            }
+        }
+        tonemapCurves.curves[2] = tonemapCurveRed;
+			}
+	} else {
+		CAM_ERR("%s:%d Not in ANDROID_TONEMAP_MODE_CONTRAST_CURVE\n",__func__,__LINE__);
+	}
+	params_cast(priv_)->mutexUnlock();
+	return tonemapCurves;
+	//return 1;
+}
+
+void CameraParams::setContrastTone(Tonemap_RBG& tonemap)
+{
+	params_cast(priv_)->mutexLock();
+
+	if (tonemap.tonemap_points_cnt > CAM_MAX_TONEMAP_CURVE_SIZE) {
+			CAM_ERR("%s:%d Fatal:tonemap_points_cnt %d exceeds max value of %d",
+							__func__,__LINE__,
+							tonemap.tonemap_points_cnt,
+							CAM_MAX_TONEMAP_CURVE_SIZE);
+            tonemap.tonemap_points_cnt = CAM_MAX_TONEMAP_CURVE_SIZE;
+	}else{
+			params_cast(priv_)->static_session_meta_info.update(ANDROID_TONEMAP_CURVE_GREEN,
+                        &tonemap.curves[0].tonemap_points[0][0],
+                        (tonemap.tonemap_points_cnt * 2));
+
+			params_cast(priv_)->static_session_meta_info.update(ANDROID_TONEMAP_CURVE_BLUE,
+                        &tonemap.curves[1].tonemap_points[0][0],
+                        (tonemap.tonemap_points_cnt * 2));
+
+			params_cast(priv_)->static_session_meta_info.update(ANDROID_TONEMAP_CURVE_RED,
+                        &tonemap.curves[2].tonemap_points[0][0],
+                        (tonemap.tonemap_points_cnt * 2));
+			params_cast(priv_)->static_session_meta_info_updated_flag = true;
+	}
+	params_cast(priv_)->mutexUnlock();
 }
 
 std::vector<Range> CameraParams::getSupportedPreviewFpsRanges() const

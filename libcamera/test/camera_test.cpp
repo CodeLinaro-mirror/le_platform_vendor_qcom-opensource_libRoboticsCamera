@@ -142,7 +142,7 @@ struct CameraCaps
     vector<ImageSize> pSizes, vSizes, picSizes;
     vector<string> focusModes, wbModes, isoModes;
 #if defined(_HAL3_CAMERA_)
-    vector<string> edgeModes;
+    vector<string> edgeModes, tonemap_modes;
 #endif
     Range brightness, sharpness, contrast;
     vector<Range> previewFpsRanges;
@@ -306,6 +306,7 @@ int CameraTest::initialize(int camId)
     caps_.wbModes = params_.getSupportedWhiteBalance();
 #if defined(_HAL3_CAMERA_)
     caps_.edgeModes= params_.getSupportedSharpnessMode();
+    caps_.tonemap_modes= params_.getSupportedToneMapMode();
 #endif
     caps_.isoModes = params_.getSupportedISO();
     caps_.brightness = params_.getSupportedBrightness();
@@ -550,6 +551,10 @@ int CameraTest::printCapabilities()
     printf("available EDGE modes:\n");
     for (size_t i = 0; i < caps_.edgeModes.size(); i++) {
         printf("%d: %s\n", i, caps_.edgeModes[i].c_str());
+    }
+    printf("available Tone Map modes:\n");
+    for (size_t i = 0; i < caps_.tonemap_modes.size(); i++) {
+        printf("%d: %s\n", i, caps_.tonemap_modes[i].c_str());
     }
 #endif    
     printf("available sharpness values:\n");
