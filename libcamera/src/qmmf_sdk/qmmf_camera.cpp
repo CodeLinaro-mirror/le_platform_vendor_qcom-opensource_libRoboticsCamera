@@ -993,7 +993,19 @@ QMMFTrack::QMMFTrack(){
 	track_params_.height      = DEFAULT_SENSOR_HEIGHT;
 	track_params_.frame_rate  = DEFAULT_SENSOR_FRAME_RATE;
 	track_params_.format_type = VideoFormat::kYUV;
-	track_params_.low_power_mode = false;
+
+    switch(track_id_){
+      case CAMERA_QMMF_TRACK_PREVIEW:
+        track_params_.low_power_mode = true;
+        break;
+      case CAMERA_QMMF_TRACK_VIDEO:
+      case CAMERA_QMMF_TRACK_PICTURE:
+        track_params_.low_power_mode = false;
+        break;
+      default:
+        CAM_ERR("%s:%d : Error, not support such track type %d",
+             __func__,__LINE__,track_id_);
+    }
 }
 
 
