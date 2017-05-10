@@ -88,6 +88,7 @@ const std::string FOCUS_MODE_EDOF = "edof";
 const std::string FOCUS_MODE_CONTINUOUS_VIDEO = "continuous-video";
 const std::string FOCUS_MODE_CONTINUOUS_PICTURE = "continuous-picture";
 const std::string FOCUS_MODE_MANUAL_POSITION = "manual";
+const std::string FOCUS_MODE_OFF = "off";
 
 const std::string FORMAT_NV12 = "nv12";
 const std::string FORMAT_NV12_VENUS = "nv12-venus";

@@ -45,9 +45,6 @@ using namespace qcamera;
 namespace camera
 {
 
-static const int VALUE_SIZE_MAX = 32;
-
- 
 /* helper function to cast the private params to CameraParameters */
 inline static QMMFCameraParams* params_cast(void *priv)
 {
@@ -59,8 +56,8 @@ inline static QMMFCameraParams* params_cast(void *priv)
 int CameraParams::writeObject(std::ostream& ps) const
 
 {
-    //ps << params_cast(priv_)->flatten().string();
-    return 0;
+	CAM_PRINT("%s API is deprecated for this target \n",__func__);
+    return EXIT_FAILURE;
 }
 
 CameraParams::CameraParams()
@@ -90,7 +87,6 @@ bail:
 
 CameraParams::~CameraParams()
 {
-    
 }
 
 vector<ImageSize> CameraParams::getSupportedPreviewSizes() const
@@ -128,6 +124,8 @@ void CameraParams::setPreviewSize(const ImageSize& size)
 ImageSize CameraParams::getPreviewSize() const
 {
     ImageSize size;
+	size.width = params_cast(priv_)->track_params_ptr[CAMERA_QMMF_TRACK_PREVIEW]->width;
+	size.height = params_cast(priv_)->track_params_ptr[CAMERA_QMMF_TRACK_PREVIEW]->height;
     return size;
 }
 
@@ -166,6 +164,8 @@ void CameraParams::setVideoSize(const ImageSize& size)
 ImageSize CameraParams::getVideoSize() const
 {
     ImageSize size;
+	size.width = params_cast(priv_)->track_params_ptr[CAMERA_QMMF_TRACK_VIDEO]->width;
+	size.height = params_cast(priv_)->track_params_ptr[CAMERA_QMMF_TRACK_VIDEO]->height;
     return size;
 }
 
@@ -204,6 +204,8 @@ void CameraParams::setPictureSize(const ImageSize& size)
 ImageSize CameraParams::getPictureSize() const
 {
     ImageSize size;
+	size.width = params_cast(priv_)->snapshot_image_param.width;
+	size.height = params_cast(priv_)->snapshot_image_param.height;
     return size;
 }
 
@@ -216,6 +218,7 @@ int CameraParams::commit()
 string CameraParams::get(const string& key) const
 {
     string str;
+	CAM_PRINT("%s API is deprecated for this target \n",__func__);
     return str;
 }
 
@@ -226,22 +229,22 @@ void CameraParams::set(const string& key, const string& value)
 
 std::map<camera_metadata_enum_android_control_af_mode,std::string> camAFModeEnum2StringMap = 
 {
-	{ANDROID_CONTROL_AF_MODE_OFF, "off" },
-    {ANDROID_CONTROL_AF_MODE_AUTO, "auto" },
-    {ANDROID_CONTROL_AF_MODE_MACRO, "macro" },
-    {ANDROID_CONTROL_AF_MODE_CONTINUOUS_VIDEO, "continuous-video" } ,
-    {ANDROID_CONTROL_AF_MODE_CONTINUOUS_PICTURE, "continuous-picture" },
-    {ANDROID_CONTROL_AF_MODE_EDOF, "edof" }
+	{ANDROID_CONTROL_AF_MODE_OFF, FOCUS_MODE_OFF },
+    {ANDROID_CONTROL_AF_MODE_AUTO, FOCUS_MODE_AUTO },
+    {ANDROID_CONTROL_AF_MODE_MACRO, FOCUS_MODE_MACRO },
+    {ANDROID_CONTROL_AF_MODE_CONTINUOUS_VIDEO, FOCUS_MODE_CONTINUOUS_VIDEO } ,
+    {ANDROID_CONTROL_AF_MODE_CONTINUOUS_PICTURE, FOCUS_MODE_CONTINUOUS_PICTURE },
+    {ANDROID_CONTROL_AF_MODE_EDOF, FOCUS_MODE_EDOF }
 };
 
 std::map<std::string,camera_metadata_enum_android_control_af_mode> camString2AFModeEnumMap = 
 {
-	{"off", ANDROID_CONTROL_AF_MODE_OFF },
-    {"auto" , ANDROID_CONTROL_AF_MODE_AUTO},
-    {"macro" , ANDROID_CONTROL_AF_MODE_MACRO},
-    {"continuous-video" , ANDROID_CONTROL_AF_MODE_CONTINUOUS_VIDEO,  } ,
-    {"continuous-picture" , ANDROID_CONTROL_AF_MODE_CONTINUOUS_PICTURE},
-    {"edof" , ANDROID_CONTROL_AF_MODE_EDOF}
+	{FOCUS_MODE_OFF, ANDROID_CONTROL_AF_MODE_OFF },
+    {FOCUS_MODE_AUTO , ANDROID_CONTROL_AF_MODE_AUTO},
+    {FOCUS_MODE_MACRO , ANDROID_CONTROL_AF_MODE_MACRO},
+    {FOCUS_MODE_CONTINUOUS_VIDEO , ANDROID_CONTROL_AF_MODE_CONTINUOUS_VIDEO,  } ,
+    {FOCUS_MODE_CONTINUOUS_PICTURE , ANDROID_CONTROL_AF_MODE_CONTINUOUS_PICTURE},
+    {FOCUS_MODE_EDOF , ANDROID_CONTROL_AF_MODE_EDOF}
 };
 
 std::map<camera_metadata_enum_android_control_awb_mode,std::string> camAWBModeEnum2StringMap =
@@ -592,17 +595,21 @@ void CameraParams::setSharpness(int value)
 Range CameraParams::getSupportedBrightness() const
 {
     Range range;
+	CAM_PRINT("%s API is deprecated for this target \n",__func__);
     return range;
 }
 
 int CameraParams::getBrightness() const
 {
-    return 1;
+	CAM_PRINT("%s API is deprecated for this target \n",__func__);
+    return EXIT_FAILURE;
 
 }
 
 void CameraParams::setBrightness(int value)
 {
+	CAM_PRINT("%s API is deprecated for this target \n",__func__);
+	return;
 }
 
 vector<string> CameraParams::getSupportedToneMapMode() const
@@ -841,41 +848,137 @@ void CameraParams::setPreviewFpsRange(const Range& value)
 		CAM_ERR("%s:%d ANDROID_CONTROL_AE_AVAILABLE_TARGET_FPS_RANGES does not exist",__func__,__LINE__);
 	}
 	params_cast(priv_)->mutexUnlock();
+	return;
 }
 
 std::vector<VideoFPS> CameraParams::getSupportedVideoFps() const
 {
-    vector<VideoFPS> values;
+	camera_metadata_entry_t entry;
+	
+	vector<VideoFPS> values;
 	values.push_back(VIDEO_FPS_1X);
+
+	params_cast(priv_)->mutexLock();
+	int32_t currentPreviewFPS = params_cast(priv_)->track_params_ptr[CAMERA_QMMF_TRACK_PREVIEW]->frame_rate;
+	if ((params_cast(priv_)->static_default_meta_info.exists(ANDROID_CONTROL_AE_AVAILABLE_TARGET_FPS_RANGES))){
+		 entry = params_cast(priv_)->static_default_meta_info.find(ANDROID_CONTROL_AE_AVAILABLE_TARGET_FPS_RANGES);
+		 CAM_DBG("%s:%d ANDROID_CONTROL_AE_AVAILABLE_TARGET_FPS_RANGES count = %d ",__func__,__LINE__,entry.count);
+	     for (size_t i = 0 ; i < entry.count; i += 2) {
+			  if (entry.data.i32[i] == entry.data.i32[i+1]) {
+
+				  CAM_DBG("%s:%d Possible fps = %d ",__func__,__LINE__,entry.data.i32[i]);
+				  VideoFPS possibleVideoFPSXX = static_cast<VideoFPS>( entry.data.i32[i] / currentPreviewFPS);
+
+				  /* check if element exist */
+				  size_t i;
+				  for (i = 0 ; i < values.size() ; i++) {
+					  if (values[i] == possibleVideoFPSXX  ) {
+						  break;
+					  }
+				  }
+
+				  if ( i < values.size()) {
+					  continue;
+				  }
+				  
+				  switch (possibleVideoFPSXX) {
+             		  CAM_PRINT("%s:%d Add fps = %d ",__func__,__LINE__,entry.data.i32[i]);
+					  case VIDEO_FPS_1X:
+						  values.push_back(VIDEO_FPS_1X);
+						  break;
+					  case VIDEO_FPS_2X:
+						  values.push_back(VIDEO_FPS_2X);
+						  break;
+					  case VIDEO_FPS_3X:
+						  values.push_back(VIDEO_FPS_3X);
+						  break;
+					  case VIDEO_FPS_4X:
+						  values.push_back(VIDEO_FPS_4X);
+						  break;
+					  case VIDEO_FPS_5X:
+						  values.push_back(VIDEO_FPS_5X);
+						  break;
+					  default:
+						break;
+				  }
+			  }
+		 }
+     }else{
+		 CAM_ERR("%s:%d ANDROID_CONTROL_AE_AVAILABLE_TARGET_FPS_RANGES does not exist",__func__,__LINE__);
+	 }
+
+    params_cast(priv_)->mutexUnlock(); 
     return values;
 }
 
 VideoFPS CameraParams::getVideoFPS() const
 {
-    VideoFPS tempReturn = VIDEO_FPS_1X;
-    return tempReturn;
+    VideoFPS ret;
+	params_cast(priv_)->mutexLock();
+	ret = params_cast(priv_)->video_FPS_XX;
+	params_cast(priv_)->mutexUnlock();
+    return ret;
 }
 
 void CameraParams::setVideoFPS(VideoFPS value)
 {
+	params_cast(priv_)->mutexLock();
+	params_cast(priv_)->video_FPS_XX = value;
+	params_cast(priv_)->mutexUnlock();
+	return;
 }
 
 string CameraParams::toString() const
 {
     string tempReturn;
+	CAM_PRINT("%s API is deprecated for this target \n",__func__);
     return tempReturn;
 }
 
 vector<string> CameraParams::getSupportedPreviewFormats() const
 {
-    vector<string> tempReturn;
-    return tempReturn;
+    vector<string> formats;
+
+	params_cast(priv_)->mutexLock();
+	camera_metadata_entry_t entry;
+	if (params_cast(priv_)->static_default_meta_info.exists(ANDROID_SCALER_AVAILABLE_FORMATS)) {
+	   entry = params_cast(priv_)->static_default_meta_info.find(ANDROID_SCALER_AVAILABLE_FORMATS);
+	   for (uint32_t i = 0 ; i < entry.count; i++) {
+
+		 CAM_DBG(" previewFormat : %d - %x \n",i,entry.data.i32[i]);
+         /* Check only format supported by qmmf-sdk */
+		 if (entry.data.i32[i] == ANDROID_SCALER_AVAILABLE_FORMATS_YCbCr_420_888 ) {
+			 formats.emplace_back(FORMAT_NV12_VENUS);
+		 }else if (entry.data.i32[i] == HAL_PIXEL_FORMAT_RAW10){
+			  formats.emplace_back(FORMAT_RAW10);
+		 }else if (entry.data.i32[i] == HAL_PIXEL_FORMAT_RAW12){
+			  formats.emplace_back(FORMAT_RAW12);
+		 }
+
+	   }
+	 }else{
+	   CAM_ERR("%s:%d ANDROID_SCALER_AVAILABLE_FORMATS does not exist",__func__,__LINE__);
+	}
+	params_cast(priv_)->mutexUnlock();
+    return formats;
 }
 
 string CameraParams::getPreviewFormat() const
 {
-    string str;
-    return str;
+    string format;
+
+	if (params_cast(priv_)->track_params_ptr[CAMERA_QMMF_TRACK_PREVIEW]->format_type == VideoFormat::kBayerRDI12BIT) {
+		format = FORMAT_RAW12;
+	 } else if (params_cast(priv_)->track_params_ptr[CAMERA_QMMF_TRACK_PREVIEW]->format_type == VideoFormat::kBayerRDI10BIT) {
+		 format = FORMAT_RAW10;
+	 } else if (params_cast(priv_)->track_params_ptr[CAMERA_QMMF_TRACK_PREVIEW]->format_type == qmmf::VideoFormat::kYUV) {
+		 format = FORMAT_NV12_VENUS;
+	 } else{
+		 CAM_ERR("%s:%d Error : format not in list \n",__func__,__LINE__);
+		 assert(1);
+	 }
+
+    return format;
 }
 
 void CameraParams::setPreviewFormat(const string& value)
@@ -892,6 +995,7 @@ void CameraParams::setPreviewFormat(const string& value)
 		assert(1);
 	}
 	params_cast(priv_)->mutexUnlock();
+	return;
 }
 
 void CameraParams::setPictureFormat(const string& value)
@@ -908,6 +1012,7 @@ void CameraParams::setPictureFormat(const string& value)
 		assert(1);
 	}
 	params_cast(priv_)->mutexUnlock();
+	return;
 }
 
 void CameraParams::setManualExposure(int value)
@@ -934,6 +1039,7 @@ void CameraParams::setManualExposure(int value)
        CAM_ERR("%s:%s:%d Failed enabling manual exposure\n", TAG, __func__,__LINE__);
     }
 	params_cast(priv_)->mutexUnlock();
+	return;
 }
 
 void CameraParams::setManualGain(int value)
@@ -966,14 +1072,17 @@ void CameraParams::setManualGain(int value)
 
 void CameraParams::setVerticalFlip(bool value)
 {
+	CAM_PRINT("%s API is deprecated for this target \n",__func__);
 }
 
 void CameraParams::setHorizontalMirror(bool value)
 {
+	CAM_PRINT("%s API is deprecated for this target \n",__func__);
 }
 
 void CameraParams::setStatsLoggingMask(int value)
 {
+	CAM_PRINT("%s API is deprecated for this target \n",__func__);
 }
 
 uint64_t CameraParams::getFrameExposureTime(ICameraFrame* frame)

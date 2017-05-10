@@ -480,6 +480,10 @@ void qmmfCAMERA::stopPreview()
 
 int qmmfCAMERA::startRecording()
 {
+	qmmf_camera_params_.track_params_ptr[CAMERA_QMMF_TRACK_VIDEO]->frame_rate = \
+		                                          qmmf_camera_params_.video_FPS_XX * \
+		                                          qmmf_camera_params_.track_params_ptr[CAMERA_QMMF_TRACK_PREVIEW]->frame_rate;
+					                          
 	qmmfStartTrack(CAMERA_QMMF_TRACK_VIDEO);
     isVideoRunning_ = true;
     return EXIT_SUCCESS;
