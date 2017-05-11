@@ -72,7 +72,7 @@ using namespace std;
 namespace camera
 {
 
-const char* CAMERA_HAL_LIB_NAME = "camera.msm8996.so";
+const char* CAMERA_HAL_LIB_NAME = "/usr/lib/hw/camera.msm8996.so";
 const int ID_STR_LEN = 16;
 
 static camera_module_t* g_halModule = NULL;
@@ -171,6 +171,9 @@ inline static int32_t toDeviceMsgType(uint32_t eventMask)
     return msgType;
 }
 
+std::map<int,qmmfCameraFrame*> qmmfCameraFrame::refs_fd_frame_map_;
+std::mutex qmmfCameraFrame::refs_map_mutex_;
+
 qmmfCameraFrame::~qmmfCameraFrame()
 {
    status_t ret;
@@ -188,21 +191,74 @@ qmmfCameraFrame::~qmmfCameraFrame()
 
 uint32_t qmmfCameraFrame::acquireRef()
 {
-    return refs_++;
+	qmmfCameraFrame::refs_map_mutex_.lock();
+	auto ret = qmmfCameraFrame::refs_fd_frame_map_.emplace(this->fd,this);
+	if (ret.second == false){
+		CAM_ERR("%s:%d Could not add frame in ref fd frame map",__func__,__LINE__);
+	}
+	qmmfCameraFrame::refs_map_mutex_.unlock();
+	refs_mutex_.lock();
+	refs_++;
+	refs_mutex_.unlock();
+	CAM_DBG("%s:%d TS = %lld ref = %d",__func__,__LINE__,this->timeStamp, refs_);
+    return refs_;
 }
 
 uint32_t qmmfCameraFrame::releaseRef()
 {
+
+	refs_mutex_.lock();
     if (refs_ <= 0) {
-        return 0;
+        refs_ = 0;
+		goto bail;
     }
+
     refs_--;
     if (0 == refs_) {
-            delete this; 
-            return 0;
-
+		CAM_DBG("%s:%d Delete TS = %lld ref = %d ", __func__, __LINE__, this->timeStamp, refs_);
+		goto delete_frame;
     }
+
+bail:
+	//CAM_PRINT("%s:%d TS = %lld ref = %d ",__func__,__LINE__,this->timeStamp, refs_);
+	refs_mutex_.unlock();
     return refs_;
+
+delete_frame:
+	qmmfCameraFrame::refs_map_mutex_.lock();
+	std::map<int,qmmfCameraFrame*>::iterator it = qmmfCameraFrame::refs_fd_frame_map_.find(this->fd);
+	if (it!= qmmfCameraFrame::refs_fd_frame_map_.end()) {
+		qmmfCameraFrame::refs_fd_frame_map_.erase(it);
+	}else{
+		CAM_ERR("%s:%d - Frame not found in ref_fd_frame_map ",__func__,__LINE__);
+	}
+	qmmfCameraFrame::refs_map_mutex_.unlock();
+
+	refs_mutex_.unlock();
+	delete this;
+	return refs_;
+}
+
+
+status_t releaseAllFrames(){
+
+  qmmfCameraFrame::refs_map_mutex_.lock();
+  int wait_count = 0;
+  while(qmmfCameraFrame::refs_fd_frame_map_.size() > 0) {
+	  CAM_PRINT("Waiting for buffers to be released \n");
+	  usleep(RELEASE_REF_BUF_WAIT_US);
+	  wait_count++;
+	  if (wait_count > RELEASE_REF_BUF_WAIT_MAX_ATTEMPT) {
+		  for ( std::map<int,qmmfCameraFrame*>::iterator it = qmmfCameraFrame::refs_fd_frame_map_.begin(); it != qmmfCameraFrame::refs_fd_frame_map_.end() ; it++ )
+		  {
+			  CAM_ERR("ERROR: Force release pending buffers : FD = %d ", it->first );
+			  delete it->second;
+		  }
+		  break;
+	  }
+  }
+  qmmfCameraFrame::refs_map_mutex_.unlock();
+  return EXIT_SUCCESS;
 }
 
 void qmmfCameraFrame::dispatchFrame(ICameraListener* listener,
@@ -514,7 +570,8 @@ void qmmfCAMERA::stopRecording()
 
 int ICameraDevice::createInstance(int index, ICameraDevice** device)
 {
-    int rc = 0;
+	CAM_INFO("%s:%s: Enter", TAG, __func__);
+	int rc = 0;
     qmmfCAMERA* me = NULL;
 #ifdef LIBCAM_LOG_LEVEL_KPI
     LIBCAM_KPI_GET_MASK();
@@ -539,22 +596,35 @@ int ICameraDevice::createInstance(int index, ICameraDevice** device)
     g_openCameras.push_back(index);
     pthread_mutex_unlock(&halMutex);
     *device = static_cast<ICameraDevice*>(me);
+	CAM_INFO("%s:%s: Exit", TAG, __func__);
     return 0;
 bail:
     delete me;
+    CAM_INFO("%s:%s: Exit", TAG, __func__);
     return rc;
 }
 
 void ICameraDevice::deleteInstance(ICameraDevice** device)
 {
+	CAM_INFO("%s:%s: Enter", TAG, __func__);
     qmmfCAMERA* me = static_cast<qmmfCAMERA*>(*device);
     if (me == NULL) {
         return;
     }
    
+	/* erase entry from openCamera vector */
+    pthread_mutex_lock(&halMutex);
+    for (size_t i=0; i < g_openCameras.size(); i++) {
+        if (g_openCameras[i] == me->getID()) {
+            g_openCameras.erase(g_openCameras.begin() + i);
+            break;
+        }
+    }
+    pthread_mutex_unlock(&halMutex);
 
     delete me;
     *device = NULL;
+	CAM_INFO("%s:%s: Exit", TAG, __func__);
 }
 
 
@@ -774,10 +844,13 @@ status_t qmmfCAMERA::qmmfStopSession() {
 
   CAM_INFO("%s:%s: Enter", TAG, __func__);
 
+  session_enabled_ = false;
+
+  releaseAllFrames();
+
   auto result = recorder_.StopSession(session_id_, true /*flush buffers*/);
   assert(result == NO_ERROR);
 
-  session_enabled_ = false;
   CAM_INFO("%s:%s: Exit", TAG, __func__);
   return NO_ERROR;
 }
@@ -924,6 +997,12 @@ void qmmfCAMERA::qmmfTrackDataCB(uint32_t track_id, std::vector<BufferDescriptor
                             buffers, std::vector<MetaData> meta_buffers) {
 
   CAM_DBG("%s:%s: Enter \n", TAG, __func__);
+
+  if ( session_enabled_ == false ){
+	  recorder_.ReturnTrackBuffer(session_id_,track_id,buffers);
+	  return;
+  }
+
 
   CameraMetadata meta;
   CameraMetadata result;
