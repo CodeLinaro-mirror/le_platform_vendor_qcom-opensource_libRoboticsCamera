@@ -1249,6 +1249,7 @@ static TestConfig parseCommandline(int argc, char* argv[])
             cfg.picSizeIdx = 0;
             cfg.num_images = atoi(optarg);
             if (cfg.num_images != 0) {
+		cfg.picSizeIdx = -1;
               cfg.testVideo = false;
              }
             break;
