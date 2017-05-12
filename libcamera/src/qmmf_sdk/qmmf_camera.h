@@ -236,7 +236,7 @@ class qmmfCAMERA : public ICameraDevice
 							  void *event_data, size_t event_data_size);
 
 	status_t qmmfStartTrack(FrameType trackType);
-	status_t qmmfTakeSnapshot();
+	status_t qmmfTakeSnapshot(uint32_t num_images = 1);
 
     void qmmfSnapshotCb(uint32_t camera_id, uint32_t image_sequence_count,
                   BufferDescriptor buffer, MetaData meta_data);
@@ -273,7 +273,7 @@ public:
                               int* bufSizeRequired);
     virtual void* getParameters();
                               
-    virtual int takePicture();
+    virtual int takePicture(uint32_t num_images = 1);
 
     virtual int startPreview();
     virtual void stopPreview();
@@ -288,7 +288,7 @@ public:
 	void qmmfTrackEventCB(uint32_t track_id, EventType event_type, void *event_data,
 					 size_t event_data_size);
 	void qmmfTrackDataCB(uint32_t track_id, std::vector<BufferDescriptor> buffers,
-					std::vector<MetaData> meta_buffers);
+				std::vector<MetaData> meta_buffers);
 };
 
 } /* namespace camera */

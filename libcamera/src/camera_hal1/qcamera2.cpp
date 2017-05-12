@@ -488,11 +488,17 @@ void QCamera2::unsubscribe(uint32_t eventMask)
     dev_->ops->disable_msg_type(dev_, toDeviceMsgType(eventMask));
 }
 
-int QCamera2::takePicture()
+int QCamera2::takePicture(uint32_t num_images)
 {
     int rc = 0;
     dev_->ops->enable_msg_type(dev_, CAMERA_MSG_COMPRESSED_IMAGE);
-    rc = dev_->ops->take_picture(dev_);
+    for (uint32_t i = 0; i < num_images; i++) {
+        rc = dev_->ops->take_picture(dev_);
+        if (rc != 0) {
+            CAM_ERR("takePicture fails for %d, rc %d", i, rc);
+            return rc;
+        }
+    }
     return rc;
 }
 

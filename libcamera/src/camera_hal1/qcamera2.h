@@ -113,7 +113,7 @@ public:
                               int* bufSizeRequired);
     virtual void * getParameters();
 
-    virtual int takePicture();
+    virtual int takePicture(uint32_t num_images = 1);
 
     virtual int startPreview();
     virtual void stopPreview();
