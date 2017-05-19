@@ -58,6 +58,7 @@
 #include "camera_log.h"
 #include "camera.h"
 #include "qmmf_camera.h"
+#include "camera_parameters.h"
 
 // Sleep for specified seconds to allow settling after parameter change
 #define PARAMETER_SETTLE_INTERVAL(x) sleep(x)
@@ -91,6 +92,9 @@ public:
 	VideoTrackCreateParam *track_params_ptr[CAMERA_QMMF_TRACK_MAX];
 	ImageParam snapshot_image_param;
 
+	/*Local Bookkeeping Parameters*/
+	camera::VideoFPS video_FPS_XX;
+
     std::mutex params_mutex;  
 
     QMMFCameraParams()
@@ -110,6 +114,8 @@ public:
 		memset(&snapshot_image_param, 0x0, sizeof(snapshot_image_param));
 		snapshot_image_param.image_format  = ImageFormat::kJPEG;
 	    snapshot_image_param.image_quality = 95;
+
+		video_FPS_XX = VIDEO_FPS_1X;
     }
 
 	void mutexLock()
