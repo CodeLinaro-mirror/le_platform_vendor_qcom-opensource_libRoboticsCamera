@@ -169,15 +169,25 @@ ImageSize CameraParams::getVideoSize() const
     return size;
 }
 
-vector<ImageSize> CameraParams::getSupportedPictureSizes() const
+vector<ImageSize> CameraParams::getSupportedPictureSizes(std::string format) const
 {
 	vector<ImageSize> imgSizes;
 	uint32_t width,height;
 	camera_metadata_entry_t entry;
-
+	camera_metadata_tag metaTag;
 	params_cast(priv_)->mutexLock();
-	if ((params_cast(priv_)->static_default_meta_info.exists(ANDROID_SCALER_AVAILABLE_PROCESSED_SIZES))){
-		entry = params_cast(priv_)->static_default_meta_info.find(ANDROID_SCALER_AVAILABLE_PROCESSED_SIZES);
+
+	if (format == FORMAT_JPEG) {
+	   metaTag = ANDROID_SCALER_AVAILABLE_PROCESSED_SIZES;
+	} else if ( format == FORMAT_RAW10 ) {
+	   metaTag = ANDROID_SCALER_AVAILABLE_RAW_SIZES;
+	} else {
+	  CAM_ERR("%s:%d invalid picture format %s",__func__,__LINE__, format.c_str());
+	  goto bail;
+	}
+
+	if ((params_cast(priv_)->static_default_meta_info.exists(metaTag))) {
+		entry = params_cast(priv_)->static_default_meta_info.find(metaTag);
 		CAM_DBG("%s:%d ANDROID_SCALER_AVAILABLE_PROCESSED_SIZES count = %d ",__func__,__LINE__,entry.count);
 		for (uint32_t i = 0 ; i < entry.count; i += 2) {
 			width = entry.data.i32[i+0];
@@ -186,8 +196,9 @@ vector<ImageSize> CameraParams::getSupportedPictureSizes() const
 			CAM_DBG("Preview Sizes : %d x %d \n",width ,height);
 		}
 	}else{
-		CAM_ERR("%s:%d ANDROID_SCALER_AVAILABLE_PROCESSED_SIZES does not exist",__func__,__LINE__);
+		CAM_ERR("%s:%d metatag = %d  does not exist",__func__,__LINE__, metaTag );
 	}
+bail:
 	params_cast(priv_)->mutexUnlock();
 	return imgSizes;
 }
