@@ -246,7 +246,7 @@ public:
      *
      * @return std::vector<ImageSize> : list of picture sizes
      */
-    std::vector<ImageSize> getSupportedPictureSizes() const;
+    std::vector<ImageSize> getSupportedPictureSizes(std::string format = FORMAT_JPEG) const;
 
     /**
      * get current picture size
