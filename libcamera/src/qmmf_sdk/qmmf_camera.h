@@ -135,27 +135,26 @@ public:
 #define FRAME_METADATA_WAIT_US 250
 #define FRAME_METADATA_WAIT_MAX_ATTEMPT 15
 #define RELEASE_REF_BUF_WAIT_US 33000
-#define RELEASE_REF_BUF_WAIT_MAX_ATTEMPT 5
+#define RELEASE_REF_BUF_WAIT_MAX_ATTEMPT 30
 
 class qmmfCameraFrame : public ICameraFrame
 {
 private:
     qmmf::recorder::Recorder *recorder_; 
-//	union{
-    std::vector<BufferDescriptor> buffers_;
-		BufferDescriptor buffer_;
-//	};
 
-//	union{
-		std::vector<qmmf::recorder::MetaData> meta_buffers_;
-		qmmf::recorder::MetaData meta_buffer_;
-//	};
+    std::vector<BufferDescriptor> buffers_;
+	BufferDescriptor buffer_;
+
+
+	std::vector<qmmf::recorder::MetaData> meta_buffers_;
+	qmmf::recorder::MetaData meta_buffer_;
     
 	CameraMetadata frame_info_metadata_;
     uint32_t  camera_id_;
     uint32_t  session_id_;
     uint32_t  track_id_;
     FrameType type_;
+    uint32_t buf_id_;
 
 	android::encoder_media_buffer_type metadata_;
 	uint8_t nh_mem_[sizeof(native_handle_t) +
@@ -174,7 +173,7 @@ public:
 
     virtual uint32_t releaseRef();
 
-    static void dispatchFrame(ICameraListener* listener,
+    static void dispatchFrame(std::vector<ICameraListener *> listeners,
                                   qmmf::recorder::Recorder *recorder,
                                   std::vector<BufferDescriptor> &buffers, 
 								  std::vector<qmmf::recorder::MetaData> &meta_buffers, 
@@ -182,7 +181,7 @@ public:
 								  uint32_t  camera_id,
                                   uint32_t  session_id, uint32_t  track_id);
 
-	static void dispatchFrame(ICameraListener* listener,
+	static void dispatchFrame(std::vector<ICameraListener *> listeners,
 							   qmmf::recorder::Recorder *recorder,
 							   BufferDescriptor &buffers, 
 							   qmmf::recorder::MetaData &meta_buffers, 
@@ -270,6 +269,11 @@ class qmmfCAMERA : public ICameraDevice
 
     std::map<uint64_t,CameraMetadata> result_metadata_cache_;
 	std::mutex result_metadata_cache_mutex_;
+
+	/* Cannot use mutex because:
+	   Trackdata callback can occur during stop session.
+	   And stop session will wait for all buffers to be released */
+	bool release_new_frame_in_progress_flag_;
 public:
     qmmfCAMERA();
 
