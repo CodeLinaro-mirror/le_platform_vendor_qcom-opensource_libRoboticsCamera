@@ -893,7 +893,7 @@ std::vector<VideoFPS> CameraParams::getSupportedVideoFps() const
 				  }
 				  
 				  switch (possibleVideoFPSXX) {
-             		  CAM_PRINT("%s:%d Add fps = %d ",__func__,__LINE__,entry.data.i32[i]);
+             		  CAM_DBG("%s:%d Add fps = %d ",__func__,__LINE__,entry.data.i32[i]);
 					  case VIDEO_FPS_1X:
 						  values.push_back(VIDEO_FPS_1X);
 						  break;
@@ -986,7 +986,6 @@ string CameraParams::getPreviewFormat() const
 		 format = FORMAT_NV12_VENUS;
 	 } else{
 		 CAM_ERR("%s:%d Error : format not in list \n",__func__,__LINE__);
-		 assert(1);
 	 }
 
     return format;
@@ -1003,7 +1002,6 @@ void CameraParams::setPreviewFormat(const string& value)
 		params_cast(priv_)->track_params_ptr[CAMERA_QMMF_TRACK_PREVIEW]->format_type = qmmf::VideoFormat::kYUV;
 	} else{
 		CAM_ERR("%s:%d Error : unsupport format \n",__func__,__LINE__);
-		assert(1);
 	}
 	params_cast(priv_)->mutexUnlock();
 	return;
@@ -1020,7 +1018,6 @@ void CameraParams::setPictureFormat(const string& value)
 		params_cast(priv_)->snapshot_image_param.image_format = ImageFormat::kNV12;
 	} else{
 		CAM_ERR("%s:%d Error : unsupport format \n",__func__,__LINE__);
-		assert(1);
 	}
 	params_cast(priv_)->mutexUnlock();
 	return;
