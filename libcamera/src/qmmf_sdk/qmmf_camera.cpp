@@ -58,6 +58,14 @@
 #define CAM_DBG CAM_PRINT
 #endif
 
+#ifdef LIBCAM_LOG_LEVEL_KPI
+uint32_t libcam_kpi_debug_mask = LIBCAM_KPI_DISABLE;
+// Dump four frames timestamp in each minute
+uint32_t libcam_kpi_round_frame_cnt = 1800;
+static uint32_t preview_frame_cnt = 0;
+static uint32_t video_frame_cnt = 0;
+static uint32_t picture_frame_cnt = 0;
+#endif
 
 using namespace std;
 
@@ -121,7 +129,6 @@ static bool isOpen(int id)
 
 int getNumberOfCameras()
 {
-  
     camera_module_t* mod = getCameraHalModule();
     if (!mod) {
         CAM_ERR("failed");
@@ -206,7 +213,6 @@ void qmmfCameraFrame::dispatchFrame(ICameraListener* listener,
 								  uint32_t camera_id,
                                   uint32_t  session_id, uint32_t  track_id)
 {
-
     if (meta_buffers.size()==0 || buffers.size()==0 ) {
         CAM_ERR("%s:%d Error : buffer is empty ",__func__, __LINE__);
         return;
@@ -233,14 +239,23 @@ void qmmfCameraFrame::dispatchFrame(ICameraListener* listener,
     switch (frame->track_id_) {
       case CAMERA_QMMF_TRACK_PREVIEW:
           frame->type_ = CAMERA_QMMF_TRACK_PREVIEW;
+#ifdef LIBCAM_LOG_LEVEL_KPI
+          LIBCAM_KPI_DUMP_FRAME_TS(preview_frame_cnt, "dispatchFrame:CAMERA_FRAME_PREVIEW");
+#endif
           listener->onPreviewFrame(static_cast<ICameraFrame*>(frame));
           break;
       case CAMERA_QMMF_TRACK_VIDEO:
           frame->type_ = CAMERA_QMMF_TRACK_VIDEO;
+#ifdef LIBCAM_LOG_LEVEL_KPI
+          LIBCAM_KPI_DUMP_FRAME_TS(video_frame_cnt, "dispatchFrame:CAMERA_FRAME_VIDEO");
+#endif
           listener->onVideoFrame(static_cast<ICameraFrame*>(frame));
           break;
       case CAMERA_QMMF_TRACK_PICTURE:
           frame->type_ = CAMERA_QMMF_TRACK_PICTURE;
+#ifdef LIBCAM_LOG_LEVEL_KPI
+          LIBCAM_KPI_DUMP_FRAME_TS(picture_frame_cnt, "dispatchFrame:CAMERA_FRAME_PICTURE");
+#endif
           listener->onPictureFrame(static_cast<ICameraFrame*>(frame));
           break;
       default:
@@ -258,7 +273,6 @@ void qmmfCameraFrame::dispatchFrame(ICameraListener* listener,
 							   uint32_t camera_id,
 							   uint32_t  session_id, uint32_t  track_id)
 {
-
     qmmfCameraFrame *frame = new qmmfCameraFrame(buffer.fd,buffer.size);
     assert(frame != NULL);
     frame->recorder_ = recorder;
@@ -280,14 +294,23 @@ void qmmfCameraFrame::dispatchFrame(ICameraListener* listener,
     switch (frame->track_id_) {
       case CAMERA_QMMF_TRACK_PREVIEW:
           frame->type_ = CAMERA_QMMF_TRACK_PREVIEW;
+#ifdef LIBCAM_LOG_LEVEL_KPI
+          LIBCAM_KPI_DUMP_FRAME_TS(preview_frame_cnt, "dispatchFrame:CAMERA_FRAME_PREVIEW");
+#endif
           listener->onPreviewFrame(static_cast<ICameraFrame*>(frame));
           break;
       case CAMERA_QMMF_TRACK_VIDEO:
           frame->type_ = CAMERA_QMMF_TRACK_VIDEO;
+#ifdef LIBCAM_LOG_LEVEL_KPI
+          LIBCAM_KPI_DUMP_FRAME_TS(video_frame_cnt, "dispatchFrame:CAMERA_FRAME_VIDEO");
+#endif
           listener->onVideoFrame(static_cast<ICameraFrame*>(frame));
           break;
       case CAMERA_QMMF_TRACK_PICTURE:
           frame->type_ = CAMERA_QMMF_TRACK_PICTURE;
+#ifdef LIBCAM_LOG_LEVEL_KPI
+          LIBCAM_KPI_DUMP_FRAME_TS(picture_frame_cnt, "dispatchFrame:CAMERA_FRAME_PICTURE");
+#endif
           listener->onPictureFrame(static_cast<ICameraFrame*>(frame));
           break;
       default:
@@ -432,9 +455,9 @@ void qmmfCAMERA::unsubscribe(uint32_t eventMask)
  
 }
 
-int qmmfCAMERA::takePicture()
+int qmmfCAMERA::takePicture(uint32_t num_images)
 {
-	qmmfTakeSnapshot();
+	qmmfTakeSnapshot(num_images);
     return EXIT_SUCCESS;
 }
 
@@ -457,6 +480,10 @@ void qmmfCAMERA::stopPreview()
 
 int qmmfCAMERA::startRecording()
 {
+	qmmf_camera_params_.track_params_ptr[CAMERA_QMMF_TRACK_VIDEO]->frame_rate = \
+		                                          qmmf_camera_params_.video_FPS_XX * \
+		                                          qmmf_camera_params_.track_params_ptr[CAMERA_QMMF_TRACK_PREVIEW]->frame_rate;
+					                          
 	qmmfStartTrack(CAMERA_QMMF_TRACK_VIDEO);
     isVideoRunning_ = true;
     return EXIT_SUCCESS;
@@ -489,7 +516,9 @@ int ICameraDevice::createInstance(int index, ICameraDevice** device)
 {
     int rc = 0;
     qmmfCAMERA* me = NULL;
-
+#ifdef LIBCAM_LOG_LEVEL_KPI
+    LIBCAM_KPI_GET_MASK();
+#endif
     if (isOpen(index) == true) {
         rc = EBUSY;
         goto bail;
@@ -598,15 +627,12 @@ status_t qmmfCAMERA::qmmfStopCamera() {
   return ret;
 }
 
-status_t qmmfCAMERA::qmmfTakeSnapshot() {
+status_t qmmfCAMERA::qmmfTakeSnapshot(uint32_t num_images) {
 
   CAM_INFO("%s:%s: Enter", TAG, __func__);
   int32_t ret = EXIT_SUCCESS;
-
-  uint32_t num_images = 1;
-
-
-      ImageCaptureCb cb = [&] (uint32_t camera_id_, uint32_t image_count,
+  
+        ImageCaptureCb cb = [&] (uint32_t camera_id_, uint32_t image_count,
                                BufferDescriptor buffer, MetaData meta_data)
 	  { qmmfSnapshotCb(camera_id_, image_count, buffer, meta_data); };
 
@@ -620,8 +646,7 @@ status_t qmmfCAMERA::qmmfTakeSnapshot() {
       for (uint32_t i = 0; i < num_images; i++) {
 		meta_array.push_back(qmmf_camera_params_.static_default_meta_info);
       }
-
-	ret = recorder_.CaptureImage(camera_id_, qmmf_camera_params_.snapshot_image_param, num_images, meta_array, cb);
+    ret = recorder_.CaptureImage(camera_id_, qmmf_camera_params_.snapshot_image_param, num_images, meta_array, cb);
       if(ret != 0) {
 		CAM_PRINT("%s:%s CaptureImage Failed!!", TAG, __func__);
       }
@@ -797,27 +822,18 @@ status_t qmmfCAMERA::qmmfDeleteSession() {
 
 void qmmfCAMERA::CameraResultCallbackHandler(uint32_t camera_id,
                                                 const CameraMetadata &result) {
-	uint64_t frameTimestamp = 0; 
-    //std::pair<std::map<const uint64_t,CameraMetadata>::iterator,bool> ret;
-    camera_metadata_ro_entry entry;
-
-    entry = result.find(ANDROID_SENSOR_TIMESTAMP);
-	if (0 < entry.count) {
-        frameTimestamp = entry.data.i64[0];
-	}else{
-        CAM_ERR("Did not find timestamp metadata");
-        assert(1);
-    }
+  uint32_t meta_frame_number =
+      result.find(ANDROID_REQUEST_FRAME_COUNT).data.i32[0];
 
     result_metadata_cache_mutex_.lock();
     if (result_metadata_cache_.size() >= 120) {
         result_metadata_cache_.erase(result_metadata_cache_.begin());
     }
 
-    auto ret = result_metadata_cache_.insert((result_metadata_cache_.end())--,std::pair<const uint64_t,CameraMetadata>(frameTimestamp,result));
+    auto ret = result_metadata_cache_.insert((result_metadata_cache_.end())--,std::pair<const uint64_t,CameraMetadata>(meta_frame_number,result));
     if (ret == result_metadata_cache_.end()) 
     {
-        CAM_ERR("%s:%d Could not store result metadata : frame_ts = %lld",__func__,__LINE__ , frameTimestamp );
+        CAM_ERR("%s:%d Could not store result metadata : frame_ts = %d",__func__,__LINE__ , meta_frame_number );
         assert(0);
     }else{
         CAM_DBG("ResultCB : A_TS = %lld Exp_t =  %lld \n", result.find(ANDROID_SENSOR_TIMESTAMP).data.i64[0] \
@@ -836,7 +852,6 @@ void qmmfCAMERA::qmmfSnapshotCb(uint32_t camera_id,
 	CameraMetadata result;
 #ifdef ENABLE_SNAPSHOT_PER_FRAME_METADATA
 	int findCameraMetaDataCount = 0;
-
 	while ( findCameraMetaDataCount < FRAME_METADATA_WAIT_MAX_ATTEMPT) {
 		result_metadata_cache_mutex_.lock();
 		auto it = result_metadata_cache_.find(buffer.timestamp);
@@ -865,7 +880,6 @@ void qmmfCAMERA::qmmfSnapshotCb(uint32_t camera_id,
     }
   }
 #else 
-
 	  /* notify each listener */
 	  for (unsigned int i=0; i < this->listeners_.size(); i++) {
 		  qmmfCameraFrame::dispatchFrame(this->listeners_[i],&recorder_ ,buffer, \
@@ -912,14 +926,22 @@ void qmmfCAMERA::qmmfTrackDataCB(uint32_t track_id, std::vector<BufferDescriptor
   CAM_DBG("%s:%s: Enter \n", TAG, __func__);
 
   CameraMetadata meta;
-  //printf("%s:%s: Enter track_id(%dd)\n", TAG, __func__, track_id);
   CameraMetadata result;
   int findCameraMetaDataCount = 0;
+  uint32_t meta_frame_number = 0;
+
+  for (uint32_t i=0; i< meta_buffers.size();i++){
+    MetaData meta_data = meta_buffers[i];
+    if (meta_data.meta_flag &
+        static_cast<uint32_t>(MetaParamType::kCamMetaFrameNumber)){
+      meta_frame_number = meta_buffers[i].cam_meta_frame_number;
+    }
+  }
 
   for (uint32_t i = 0; i < meta_buffers.size(); ++i) {
 	    while ( findCameraMetaDataCount < FRAME_METADATA_WAIT_MAX_ATTEMPT) {
             result_metadata_cache_mutex_.lock();
-            auto it = result_metadata_cache_.find(buffers[i].timestamp);
+            auto it = result_metadata_cache_.find(meta_frame_number);
 		    if (it == result_metadata_cache_.end()){
                 ++findCameraMetaDataCount;
                 result_metadata_cache_mutex_.unlock();
@@ -933,12 +955,11 @@ void qmmfCAMERA::qmmfTrackDataCB(uint32_t track_id, std::vector<BufferDescriptor
 	  
       if (findCameraMetaDataCount >= FRAME_METADATA_WAIT_MAX_ATTEMPT)
       {
-          CAM_ERR("Preview CB : ------- Element not found %lld -----------",buffers[i].timestamp );
-          //assert(0);
+          CAM_ERR("Preview CB : ------- Element not found %d -----------",meta_frame_number);
       }else{
-		  CAM_DBG("ResultCB : TS = %lld  A_TS = %lld Exp_t =  %lld \n",buffers[i].timestamp, \
-														 result.find(ANDROID_SENSOR_TIMESTAMP).data.i64[0] , \
-                                                         result.find(ANDROID_SENSOR_EXPOSURE_TIME).data.i64[0]);
+		  CAM_DBG("ResultCB : Frame# = %lld  A_TS = %lld Exp_t =  %lld \n",meta_frame_number, \
+						 result.find(ANDROID_SENSOR_TIMESTAMP).data.i64[0] , \
+                                                 result.find(ANDROID_SENSOR_EXPOSURE_TIME).data.i64[0]);
           /* Here the assumption is that each callback returns only buffer in the BufferDescriptor*/
           /* notify each listener */
           for (unsigned int i=0; i < this->listeners_.size(); i++) {
@@ -976,7 +997,19 @@ QMMFTrack::QMMFTrack(){
 	track_params_.height      = DEFAULT_SENSOR_HEIGHT;
 	track_params_.frame_rate  = DEFAULT_SENSOR_FRAME_RATE;
 	track_params_.format_type = VideoFormat::kYUV;
-	track_params_.low_power_mode = false;
+
+    switch(track_id_){
+      case CAMERA_QMMF_TRACK_PREVIEW:
+        track_params_.low_power_mode = true;
+        break;
+      case CAMERA_QMMF_TRACK_VIDEO:
+      case CAMERA_QMMF_TRACK_PICTURE:
+        track_params_.low_power_mode = false;
+        break;
+      default:
+        CAM_ERR("%s:%d : Error, not support such track type %d",
+             __func__,__LINE__,track_id_);
+    }
 }
 
 

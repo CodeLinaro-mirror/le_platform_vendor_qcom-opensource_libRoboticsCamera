@@ -15,7 +15,7 @@ if USE_QMMF
   libcamera_la_CXXFLAGS += -I$(srcdir)/inc/
 
   libcamera_la_CXXFLAGS += -I$(SYSROOT)/usr/include/mm-core 
-  # libcamera_la_CXXFLAGS += "-D_HAL3_CAMERA_"
+  libcamera_la_CXXFLAGS += "-D_HAL3_CAMERA_"
   libcamera_la_CPPFLAGS = -I$(CAMERAHAL_CFLAGS) -Werror 
   libcamera_la_LDFLAGS  = -lutils -lcutils -llog -lqmmf_recorder_client
   
@@ -50,14 +50,13 @@ if USE_CAMHAL1
   libcamera_la_CXXFLAGS += -I$(srcdir)/src/camera_hal1
   libcamera_la_CXXFLAGS += -I$(srcdir)/inc
 
-  libcamera_la_CXXFLAGS += -I$(srcdir)/../../../../../../sysroots/apq8009-robot/usr/include/camera  
+  libcamera_la_CXXFLAGS += -I$(srcdir)/../../../../../../sysroots/apq8009-robot/usr/include/camera
   libcamera_la_CXXFLAGS += -I$(srcdir)/../../../../../../sysroots/apq8009-robot/usr/include/libstagefrighthw
   libcamera_la_CXXFLAGS += -I$(srcdir)/../../../../../../../../../camera/lib/QCamera2/HAL
   libcamera_la_CXXFLAGS += -I$(srcdir)/../../../../../../../../../camera/lib/QCamera2/util
   libcamera_la_CXXFLAGS += -I$(srcdir)/../../../../../../../../../camera/lib/QCamera2/stack/common
   libcamera_la_CXXFLAGS += -I$(srcdir)/../../../../../../../../../camera/lib/mm-image-codec/qomx_core
   libcamera_la_CXXFLAGS += -I$(srcdir)/../../../../../../../../../camera/lib/mm-image-codec/qexif
-
   libcamera_la_CXXFLAGS += -I$(srcdir)/../../../../../../../../../sysroots/apq8009-robot/usr/include/camera
   libcamera_la_CXXFLAGS += -I$(srcdir)/../../../../../../../../../sysroots/apq8009-robot/usr/include/libstagefrighthw
   libcamera_la_CXXFLAGS += -I$(srcdir)/../../../../../../../rb-camera/0.1-r0/lib/QCamera2/HAL

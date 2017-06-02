@@ -105,6 +105,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <syslog.h>
+#include <inttypes.h>
 
 #include <unistd.h>
 #include <pthread.h>
@@ -113,7 +114,6 @@
 #include <sys/stat.h>
 
 #include "camera.h"
-//#include "camera_log.h"
 #include "camera_parameters.h"
 
 #define DEFAULT_EXPOSURE_VALUE  5000000 // ns
@@ -141,6 +141,9 @@ struct CameraCaps
 {
     vector<ImageSize> pSizes, vSizes, picSizes;
     vector<string> focusModes, wbModes, isoModes;
+#if defined(_HAL3_CAMERA_)
+    vector<string> edgeModes, tonemap_modes;
+#endif
     Range brightness, sharpness, contrast;
     vector<Range> previewFpsRanges;
     vector<VideoFPS> videoFpsValues;
@@ -196,6 +199,7 @@ struct TestConfig
     int storagePath;
     int statsLogMask;
     string focusModeStr;
+    uint32_t num_images;
 };
 
 /**
@@ -246,7 +250,7 @@ private:
 
     int printCapabilities();
     int setParameters();
-    int takePicture();
+    int takePicture(uint32_t num_images = 1);
     int setFPSindex(int fps, int &pFpsIdx, int &vFpsIdx);
 };
 
@@ -300,9 +304,13 @@ int CameraTest::initialize(int camId)
     caps_.picSizes = params_.getSupportedPictureSizes();
     caps_.focusModes = params_.getSupportedFocusModes();
     caps_.wbModes = params_.getSupportedWhiteBalance();
+#if defined(_HAL3_CAMERA_)
+    caps_.edgeModes= params_.getSupportedSharpnessMode();
+    caps_.tonemap_modes= params_.getSupportedToneMapMode();
+#endif
     caps_.isoModes = params_.getSupportedISO();
     caps_.brightness = params_.getSupportedBrightness();
-    caps_.sharpness = params_.getSupportedSharpness();
+        caps_.sharpness = params_.getSupportedSharpness();
     caps_.contrast = params_.getSupportedContrast();
     caps_.previewFpsRanges = params_.getSupportedPreviewFpsRanges();
     caps_.videoFpsValues = params_.getSupportedVideoFps();
@@ -334,13 +342,13 @@ static inline uint32_t align_size(uint32_t size, uint32_t align)
     return ((size + align - 1) & ~(align-1));
 }
 
-int CameraTest::takePicture()
+int CameraTest::takePicture(uint32_t num_images)
 {
     int rc;
     pthread_mutex_lock(&mutexPicDone);
     isPicDone = false;
     printf("take picture\n");
-    rc = camera_->takePicture();
+    rc = camera_->takePicture(num_images);
     if (rc) {
         printf("takePicture failed\n");
         pthread_mutex_unlock(&mutexPicDone);
@@ -457,7 +465,7 @@ void CameraTest::onPictureFrame(ICameraFrame* frame)
                 snprintf(jpgName, MAX_BUF_SIZE, QCAMERA_DUMP_LOCATION "snapshot_%dx%d_%s.jpg",
                       picSize_.width, picSize_.height,getStringFromEnum(config_.func).c_str());
         }else
-                snprintf(jpgName, MAX_BUF_SIZE, "snapshot_%dx%d_%s.jpg", picSize_.width, picSize_.height,getStringFromEnum(config_.func).c_str());
+                snprintf(jpgName, MAX_BUF_SIZE, "snapshot_%dx%d_%" PRIu64 ".jpg", picSize_.width, picSize_.height,frame->timeStamp);
                 dumpToFile(frame->data, frame->size, jpgName, frame->timeStamp);
     }
     /* notify the waiting thread about picture done */
@@ -539,6 +547,16 @@ int CameraTest::printCapabilities()
     printf("available brightness values:\n");
     printf("min=%d, max=%d, step=%d\n", caps_.brightness.min,
            caps_.brightness.max, caps_.brightness.step);
+#if defined(_HAL3_CAMERA_)
+    printf("available EDGE modes:\n");
+    for (size_t i = 0; i < caps_.edgeModes.size(); i++) {
+        printf("%d: %s\n", i, caps_.edgeModes[i].c_str());
+    }
+    printf("available Tone Map modes:\n");
+    for (size_t i = 0; i < caps_.tonemap_modes.size(); i++) {
+        printf("%d: %s\n", i, caps_.tonemap_modes[i].c_str());
+    }
+#endif    
     printf("available sharpness values:\n");
     printf("min=%d, max=%d, step=%d\n", caps_.sharpness.min,
            caps_.sharpness.max, caps_.sharpness.step);
@@ -603,7 +621,7 @@ const char usageStr[] =
     "                    - stereoQVGA     ( 640x240  : Stereo only )\n"
     "                    - disable        ( do not start video stream )\n"
     "  -n              take a picture with  max resolution of camera ( disabled by default)\n"
-    "                  $camera-test -f <type> -i to find max picture size\n"
+    "                  $camera-test -f <type> -i -n <num_of_snapshot> to find max picture size\n"
     "  -s <size>       take pickture at set resolution ( disabled by default) \n"
     "                    - 4k             ( imx sensor only ) \n"
     "                    - 1080p          ( imx sensor only ) \n"
@@ -878,7 +896,6 @@ int CameraTest::setParameters()
 int CameraTest::run()
 {
     int rc = EXIT_SUCCESS;
-
     /* returns the number of camera-modules connected on the board */
     int n = getNumberOfCameras();
 
@@ -1046,7 +1063,12 @@ int CameraTest::run()
            about the exposure */
         sleep(2);
         printf("taking picture\n");
-        rc = takePicture();
+        if (config_.num_images == 0) {
+            rc = takePicture();
+        } else {
+            config_.testVideo  = false;
+            rc = takePicture(config_.num_images);
+        }
         if (rc) {
             printf("takePicture failed\n");
             exit(EXIT_FAILURE);
@@ -1156,7 +1178,7 @@ static TestConfig parseCommandline(int argc, char* argv[])
     int c;
     int outputFormat;
 
-    while ((c = getopt(argc, argv, "hdt:io:e:g:p:v:ns:f:r:V:j:S:u:P:")) != -1) {
+    while ((c = getopt(argc, argv, "hdt:io:e:g:p:v:n:s:f:r:V:j:S:u:P:")) != -1) {
         switch (c) {
         case 'f':
             {
@@ -1185,7 +1207,7 @@ static TestConfig parseCommandline(int argc, char* argv[])
     setDefaultConfig(cfg);
 
     optind = 1;
-    while ((c = getopt(argc, argv, "hdt:io:e:g:p:v:ns:f:r:V:j:S:u:P:")) != -1) {
+    while ((c = getopt(argc, argv, "hdt:io:e:g:p:v:n:s:f:r:V:j:S:u:P:")) != -1) {
         switch (c) {
         case 't':
             cfg.runTime = atoi(optarg);
@@ -1242,6 +1264,11 @@ static TestConfig parseCommandline(int argc, char* argv[])
         case 'n':
             cfg.testSnapshot = true;
             cfg.picSizeIdx = 0;
+            cfg.num_images = atoi(optarg);
+            if (cfg.num_images != 0) {
+		cfg.picSizeIdx = -1;
+              cfg.testVideo = false;
+             }
             break;
        case 's':
             {
@@ -1372,13 +1399,11 @@ static TestConfig parseCommandline(int argc, char* argv[])
     if (cfg.snapshotFormat == RAW_FORMAT) {
         cfg.testVideo = false;
     }
-
     return cfg;
 }
 
 int main(int argc, char* argv[])
 {
-
     TestConfig config = parseCommandline(argc, argv);
 
     /* setup syslog level */

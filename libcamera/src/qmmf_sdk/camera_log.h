@@ -32,8 +32,8 @@
 
 #define TAG "LIBCAM"
 #include <stdio.h>
-
 #include <android/log.h>
+
 #define CAM_ERR(fmt, args...) do { \
   __android_log_print(ANDROID_LOG_ERROR,TAG,fmt, ##args); \
 } while (0)
@@ -56,4 +56,64 @@
   printf(fmt "\n", ##args); \
 } while (0)
 
+#define LIBCAM_LOG_LEVEL_KPI
+
+#ifdef LIBCAM_LOG_LEVEL_KPI
+#include <cutils/properties.h>
+#include <cutils/trace.h>
+
+#define LIBCAM_KPI_DISABLE 0
+#define LIBCAM_KPI_ONLY 1
+extern uint32_t libcam_kpi_debug_mask;
+extern uint32_t libcam_kpi_round_frame_cnt;
+
+#define LIBCAM_KPI_GET_MASK() do {\
+char prop[PROPERTY_VALUE_MAX];\
+property_get("persist.libcam.kpi.debug", prop, "0"); \
+libcam_kpi_debug_mask = atoi (prop); \
+property_get("persist.libcam.kpi.frame.count", prop, "1800"); \
+libcam_kpi_round_frame_cnt = atoi (prop); \
+} while (0)
+
+#define LIBCAM_KPI_BEGIN(name) do {\
+if (libcam_kpi_debug_mask & LIBCAM_KPI_ONLY) { \
+     atrace_begin(ATRACE_TAG_ALWAYS, name); \
+}\
+} while(0)
+
+#define LIBCAM_KPI_END() do {\
+if (libcam_kpi_debug_mask & LIBCAM_KPI_ONLY) { \
+     atrace_end(ATRACE_TAG_ALWAYS); \
+}\
+} while (0)
+
+#define LIBCAM_KPI_ASYNC_BEGIN(name, cookie) do {\
+if (libcam_kpi_debug_mask & LIBCAM_KPI_ONLY) { \
+     atrace_async_begin(ATRACE_TAG_ALWAYS, name, cookie); \
+}\
+} while (0)
+
+#define LIBCAM_KPI_ASYNC_END(name, cookie) do {\
+if (libcam_kpi_debug_mask & LIBCAM_KPI_ONLY) { \
+     atrace_async_end(ATRACE_TAG_ALWAYS, name, cookie); \
+}\
+} while (0)
+
+#define LIBCAM_KPI_DUMP_FRAME_TS(frame_cnt, str) do { \
+if (libcam_kpi_debug_mask & LIBCAM_KPI_ONLY) { \
+    ++frame_cnt; \
+    if (frame_cnt >= libcam_kpi_round_frame_cnt) frame_cnt = 1; \
+    if (frame_cnt >= 1 && frame_cnt <= 5) \
+        LIBCAM_KPI_BEGIN(str); \
+} \
+} while (0)
+
+#else
+#define LIBCAM_KPI_GET_MASK() do {} while (0)
+#define LIBCAM_KPI_BEGIN(name) do {} while (0)
+#define LIBCAM_KPI_END() do {} while (0)
+#define LIBCAM_KPI_ASYNC_BEGIN(name, cookie) do {} while (0)
+#define LIBCAM_KPI_ASYNC_END(name, cookie) do {} while (0)
+#define LIBCAM_KPI_DUMP_FRAME_TS(frame_cnt, str) do {} while(0)
+#endif
 #endif
