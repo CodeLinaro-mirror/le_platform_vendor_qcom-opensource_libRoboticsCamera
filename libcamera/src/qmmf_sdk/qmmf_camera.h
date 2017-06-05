@@ -58,6 +58,7 @@
 #include "camera_log.h"
 #include "camera.h"
 #include "qmmf_camera.h"
+#include "camera_parameters.h"
 
 // Sleep for specified seconds to allow settling after parameter change
 #define PARAMETER_SETTLE_INTERVAL(x) sleep(x)
@@ -91,6 +92,9 @@ public:
 	VideoTrackCreateParam *track_params_ptr[CAMERA_QMMF_TRACK_MAX];
 	ImageParam snapshot_image_param;
 
+	/*Local Bookkeeping Parameters*/
+	camera::VideoFPS video_FPS_XX;
+
     std::mutex params_mutex;  
 
     QMMFCameraParams()
@@ -110,6 +114,8 @@ public:
 		memset(&snapshot_image_param, 0x0, sizeof(snapshot_image_param));
 		snapshot_image_param.image_format  = ImageFormat::kJPEG;
 	    snapshot_image_param.image_quality = 95;
+
+		video_FPS_XX = VIDEO_FPS_1X;
     }
 
 	void mutexLock()
@@ -128,6 +134,8 @@ public:
 #define NH_NUM_INTS 5
 #define FRAME_METADATA_WAIT_US 250
 #define FRAME_METADATA_WAIT_MAX_ATTEMPT 15
+#define RELEASE_REF_BUF_WAIT_US 33000
+#define RELEASE_REF_BUF_WAIT_MAX_ATTEMPT 5
 
 class qmmfCameraFrame : public ICameraFrame
 {
@@ -152,6 +160,10 @@ private:
 	android::encoder_media_buffer_type metadata_;
 	uint8_t nh_mem_[sizeof(native_handle_t) +
         (NH_NUM_FDS + NH_NUM_INTS) * sizeof(int)];
+    static std::map<int,qmmfCameraFrame*> refs_fd_frame_map_;
+    static std::mutex refs_map_mutex_;
+
+    std::mutex refs_mutex_;
     
 public:
 	qmmfCameraFrame(int fd,uint32_t size);
@@ -182,7 +194,11 @@ public:
     virtual CameraMetadata* getFrameInfoMetadataPtr(){
 		return static_cast<CameraMetadata*>(&frame_info_metadata_);
     }
+
+    friend status_t releaseAllFrames();
 };
+
+
 class qmmfCAMERA;
 
 class QMMFTrack{

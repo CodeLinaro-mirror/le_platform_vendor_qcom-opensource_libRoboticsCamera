@@ -88,6 +88,7 @@ const std::string FOCUS_MODE_EDOF = "edof";
 const std::string FOCUS_MODE_CONTINUOUS_VIDEO = "continuous-video";
 const std::string FOCUS_MODE_CONTINUOUS_PICTURE = "continuous-picture";
 const std::string FOCUS_MODE_MANUAL_POSITION = "manual";
+const std::string FOCUS_MODE_OFF = "off";
 
 const std::string FORMAT_NV12 = "nv12";
 const std::string FORMAT_NV12_VENUS = "nv12-venus";
@@ -108,6 +109,7 @@ const std::string ISO_1600 = "ISO1600";
 const std::string ISO_3200 = "ISO3200";
 
 /* White Balance values */
+const std::string WHITE_BALANCE_OFF = "off";
 const std::string WHITE_BALANCE_AUTO = "auto";
 const std::string WHITE_BALANCE_INCANDESCENT = "incandescent";
 const std::string WHITE_BALANCE_FLUORESCENT = "fluorescent";
@@ -117,6 +119,39 @@ const std::string WHITE_BALANCE_CLOUDY_DAYLIGHT = "cloudy-daylight";
 const std::string WHITE_BALANCE_TWILIGHT = "twilight";
 const std::string WHITE_BALANCE_SHADE = "shade";
 const std::string WHITE_BALANCE_MANUAL_CCT = "manual-cct";
+
+#if defined(_HAL3_CAMERA_)
+ /* Sharpness values*/
+const std::string EDGE_OFF = "off";
+const std::string EDGE_FAST = "fast";
+const std::string EDGE_HIGH_QUALITY = "highquality";
+const std::string EDGE_ZERO_SHUTTER_LAG = "zsl";
+
+/* ToneMap values*/
+const std::string TONEMAP_CONTRAST_CURVE = "contrast";
+const std::string TONEMAP_FAST = "fast";
+const std::string TONEMAP_HIGH_QUALITY = "highquality";
+const std::string TONEMAP_GAMMA_VALUE = "gamma";
+const std::string TONEMAP_PRESET_CURVE = "preset-curve";
+
+#define CAM_MAX_TONEMAP_CURVE_SIZE    512
+
+typedef struct {
+    /* A 1D array of pairs of floats.
+     * Mapping a 0-1 input range to a 0-1 output range.
+     * The input range must be monotonically increasing with N,
+     * and values between entries should be linearly interpolated.
+     * For example, if the array is: [0.0, 0.0, 0.3, 0.5, 1.0, 1.0],
+     * then the input->output mapping for a few sample points would be:
+     * 0 -> 0, 0.15 -> 0.25, 0.3 -> 0.5, 0.5 -> 0.64 */
+    float tonemap_points[CAM_MAX_TONEMAP_CURVE_SIZE][2];
+} cam_tonemap_curve_t;
+
+typedef struct {
+   size_t tonemap_points_cnt;
+   cam_tonemap_curve_t curves[3];
+}Tonemap_RBG;
+#endif
 
 enum StatsLoggingMask {
     STATS_NO_LOG           = 0,
@@ -313,7 +348,49 @@ public:
      * @param value
      */
     void setISO(const std::string& value);
+#if defined(_HAL3_CAMERA_)
+    /**
+     * get a list of supported Sharpness modes
+     *
+     * @return vector<string> : Sharpness values
+     */
+    std::vector<std::string> getSupportedSharpnessMode() const;
 
+    /**
+     * get current value of Sharpness mode
+     *
+     * @return std::string
+     */
+    std::string getSharpnessMode() const;
+
+    /**
+     * set Sharpness mode value
+     *
+     * @param value
+     */
+    void setSharpnessMode(const std::string& value);
+
+    /**
+     * get a list of supported ToneMap modes
+     *
+     * @return vector<string> : Sharpness values
+     */
+    std::vector<std::string> getSupportedToneMapMode() const;
+
+    /**
+     * get current value of ToneMap mode
+     *
+     * @return std::string
+     */
+    std::string getToneMapMode() const;
+
+    /**
+     * set ToneMap mode value
+     *
+     * @param value
+     */
+    void setToneMapMode(const std::string& value);    
+#endif
     /**
      * get a range of supported sharpness values
      *
@@ -363,6 +440,14 @@ public:
      */
     Range getSupportedContrast() const;
 
+#if defined(_HAL3_CAMERA_)
+    /**
+     * get current contrast tone value
+     *
+     * @return Tonemap_RBG
+     */
+    Tonemap_RBG getContrastTone() const;
+#endif
     /**
      * get current contrast value
      *
@@ -370,6 +455,14 @@ public:
      */
     int getContrast() const;
 
+#if defined(_HAL3_CAMERA_)
+    /**
+     * set contrast tone value
+     *
+     * @param value
+     */
+    void setContrastTone(Tonemap_RBG& tonemap);
+#endif
     /**
      * set contrast value
      *

@@ -116,12 +116,21 @@
 #include "camera.h"
 #include "camera_parameters.h"
 
+#if defined(_HAL3_CAMERA_)
 #define DEFAULT_EXPOSURE_VALUE  5000000 // ns
 #define MIN_EXPOSURE_VALUE 0
 #define MAX_EXPOSURE_VALUE 33000000
 #define DEFAULT_GAIN_VALUE  300      
 #define MIN_GAIN_VALUE 0
 #define MAX_GAIN_VALUE  1000
+#else
+#define DEFAULT_EXPOSURE_VALUE  250
+#define MIN_EXPOSURE_VALUE 0
+#define MAX_EXPOSURE_VALUE 65535
+#define DEFAULT_GAIN_VALUE  50
+#define MIN_GAIN_VALUE 0
+#define MAX_GAIN_VALUE 255
+#endif
 #define QCAMERA_DUMP_LOCATION "/data/misc/camera/dumps/"
 
 #define DEFAULT_CAMERA_FPS 30
@@ -141,6 +150,9 @@ struct CameraCaps
 {
     vector<ImageSize> pSizes, vSizes, picSizes;
     vector<string> focusModes, wbModes, isoModes;
+#if defined(_HAL3_CAMERA_)
+    vector<string> edgeModes, tonemap_modes;
+#endif
     Range brightness, sharpness, contrast;
     vector<Range> previewFpsRanges;
     vector<VideoFPS> videoFpsValues;
@@ -301,9 +313,13 @@ int CameraTest::initialize(int camId)
     caps_.picSizes = params_.getSupportedPictureSizes();
     caps_.focusModes = params_.getSupportedFocusModes();
     caps_.wbModes = params_.getSupportedWhiteBalance();
+#if defined(_HAL3_CAMERA_)
+    caps_.edgeModes= params_.getSupportedSharpnessMode();
+    caps_.tonemap_modes= params_.getSupportedToneMapMode();
+#endif
     caps_.isoModes = params_.getSupportedISO();
     caps_.brightness = params_.getSupportedBrightness();
-    caps_.sharpness = params_.getSupportedSharpness();
+        caps_.sharpness = params_.getSupportedSharpness();
     caps_.contrast = params_.getSupportedContrast();
     caps_.previewFpsRanges = params_.getSupportedPreviewFpsRanges();
     caps_.videoFpsValues = params_.getSupportedVideoFps();
@@ -540,6 +556,16 @@ int CameraTest::printCapabilities()
     printf("available brightness values:\n");
     printf("min=%d, max=%d, step=%d\n", caps_.brightness.min,
            caps_.brightness.max, caps_.brightness.step);
+#if defined(_HAL3_CAMERA_)
+    printf("available EDGE modes:\n");
+    for (size_t i = 0; i < caps_.edgeModes.size(); i++) {
+        printf("%d: %s\n", i, caps_.edgeModes[i].c_str());
+    }
+    printf("available Tone Map modes:\n");
+    for (size_t i = 0; i < caps_.tonemap_modes.size(); i++) {
+        printf("%d: %s\n", i, caps_.tonemap_modes[i].c_str());
+    }
+#endif    
     printf("available sharpness values:\n");
     printf("min=%d, max=%d, step=%d\n", caps_.sharpness.min,
            caps_.sharpness.max, caps_.sharpness.step);
@@ -1249,6 +1275,7 @@ static TestConfig parseCommandline(int argc, char* argv[])
             cfg.picSizeIdx = 0;
             cfg.num_images = atoi(optarg);
             if (cfg.num_images != 0) {
+		cfg.picSizeIdx = -1;
               cfg.testVideo = false;
              }
             break;
@@ -1296,7 +1323,7 @@ static TestConfig parseCommandline(int argc, char* argv[])
             break;
         case 'r':
             cfg.fps = atoi(optarg);
-            if (!(cfg.fps == 30 || cfg.fps == 60 || cfg.fps == 90 || cfg.fps == 120)) {
+            if (!( cfg.fps == 15 || cfg.fps == 30 || cfg.fps == 60 || cfg.fps == 90 || cfg.fps == 120)) {
                 cfg.fps = DEFAULT_CAMERA_FPS;
                 printf("Invalid fps values. Using default = %d ", cfg.fps);
             }
