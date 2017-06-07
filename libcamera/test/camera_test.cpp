@@ -158,6 +158,8 @@ struct CameraCaps
     vector<VideoFPS> videoFpsValues;
     vector<string> previewFormats;
     string rawSize;
+	Range64 exposureRange;
+	Range gainRange;
 };
 
 enum OutputFormatType{
@@ -325,6 +327,8 @@ int CameraTest::initialize(int camId)
     caps_.videoFpsValues = params_.getSupportedVideoFps();
     caps_.previewFormats = params_.getSupportedPreviewFormats();
     caps_.rawSize = params_.get("raw-size");
+	caps_.exposureRange = params_.getManualExposureRange(config_.pSize, config_.fps);
+	caps_.gainRange = params_.getManualGainRange(config_.pSize, config_.fps);
     return 0;
 }
 
@@ -599,6 +603,10 @@ int CameraTest::printCapabilities()
     for (size_t i = 0; i < caps_.videoFpsValues.size(); i++) {
         printf("%d: %d\n", i, caps_.videoFpsValues[i]);
     }
+
+    printf("available manual exposure range: min = %lld , max = %lld \n", caps_.exposureRange.min, caps_.exposureRange.max);
+    printf("available manual gain range: min = %d , max = %d \n", caps_.gainRange.min, caps_.gainRange.max);
+
     return 0;
 }
 #define TOF_IRS_WIDTH 224
