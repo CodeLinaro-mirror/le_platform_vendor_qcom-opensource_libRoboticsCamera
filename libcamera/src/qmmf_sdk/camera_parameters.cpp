@@ -42,6 +42,8 @@ using namespace std;
 using namespace android;
 using namespace qcamera;
 
+#define NANOSEC_PER_SEC 1000000000
+
 namespace camera
 {
 
@@ -235,6 +237,7 @@ string CameraParams::get(const string& key) const
 
 void CameraParams::set(const string& key, const string& value)
 {
+	//CAM_PRINT("%s API is deprecated for this target \n",__func__);
     return;
 }
 
@@ -1076,6 +1079,43 @@ void CameraParams::setManualGain(int value)
      CAM_ERR("%s:%s:%d Failed enabling manual gain \n", TAG, __func__,__LINE__);
   }
   params_cast(priv_)->mutexUnlock();
+}
+
+Range64 CameraParams::getManualExposureRange(ImageSize size, int fps){
+	Range64 range;
+
+	params_cast(priv_)->mutexLock();
+	camera_metadata_entry_t  entry = params_cast(priv_)->static_default_meta_info.find(ANDROID_SENSOR_INFO_EXPOSURE_TIME_RANGE);
+	if (entry.count >= 2) {
+		range.min = entry.data.i64[0];
+		range.max = entry.data.i64[1];
+		CAM_DBG("%s:%d ANDROID_SENSOR_INFO_EXPOSURE_TIME_RANGE min = %lld , max = %lld \n",__func__,__LINE__, range.min,range.max]);
+	}else{
+		CAM_ERR("%s:%d ANDROID_SENSOR_INFO_EXPOSURE_TIME_RANGE does not exist \n",__func__,__LINE__);
+	}
+
+	uint64_t  maxPossibleExposurse = NANOSEC_PER_SEC/ fps;
+	if ( range.max > maxPossibleExposurse ){
+		range.max  = maxPossibleExposurse;
+	}
+
+	params_cast(priv_)->mutexUnlock();
+	return range;
+}
+
+Range CameraParams::getManualGainRange(ImageSize size, int fps){
+	Range range;
+	params_cast(priv_)->mutexLock();
+	camera_metadata_entry_t  entry = params_cast(priv_)->static_default_meta_info.find(ANDROID_SENSOR_INFO_SENSITIVITY_RANGE);
+	if (entry.count >= 2) {
+		range.min = entry.data.i32[0];
+		range.max = entry.data.i32[1];
+		CAM_DBG("%s:%d ANDROID_SENSOR_INFO_SENSITIVITY_RANGE min = %lld , max = %lld \n",__func__,__LINE__, range.min,range.max]);
+	}else{
+		CAM_ERR("%s:%d ANDROID_SENSOR_INFO_SENSITIVITY_RANGE does not exist \n",__func__,__LINE__);
+	}
+	params_cast(priv_)->mutexUnlock();
+	return range;
 }
 
 void CameraParams::setVerticalFlip(bool value)
