@@ -196,6 +196,8 @@ public:
     }
 
     friend status_t releaseAllFrames();
+    static void qmmf_camera_kpi_atrace(uint32_t camera_id,
+                                       qmmfCameraFrame *frame);
 };
 
 
