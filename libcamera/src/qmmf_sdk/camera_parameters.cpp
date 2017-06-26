@@ -1102,8 +1102,8 @@ uint64_t CameraParams::getFrameExposureTime(ICameraFrame* frame)
     if (0 < entry.count) {
         return *entry.data.i64;
     }else{
-		CAM_ERR("%s:%d ANDROID_SENSOR_EXPOSURE_TIME does not exist \n",__func__,__LINE__);
-      	return 0;
+        CAM_ERR("%s:%d ANDROID_SENSOR_EXPOSURE_TIME does not exist \n",__func__,__LINE__);
+        return 0;
     }
 }
 
@@ -1116,11 +1116,52 @@ int32_t CameraParams::getFrameGainValue(ICameraFrame* frame)
     if (0 < entry.count) {
         return static_cast<int32_t>(*entry.data.i32);
     }else{
-		CAM_ERR("%s:%d ANDROID_SENSOR_SENSITIVITY does not exist \n",__func__,__LINE__);
-      	return 0;
+        CAM_ERR("%s:%d ANDROID_SENSOR_SENSITIVITY does not exist \n",__func__,__LINE__);
+        return 0;
     }
 }
 
+uint64_t CameraParams::getFrameRollingShutterSkew(ICameraFrame* frame)
+{
+
+   CameraMetadata *result = static_cast<qmmfCameraFrame *>(frame)->getFrameInfoMetadataPtr();
+
+    auto entry = result->find(ANDROID_SENSOR_ROLLING_SHUTTER_SKEW);
+    if (0 < entry.count) {
+        return *entry.data.i64;
+    }else{
+        CAM_ERR("%s:%d ANDROID_SENSOR_ROLLING_SHUTTER_SKEW does not exist \n",__func__,__LINE__);
+        return 0;
+    }
+}
+
+uint64_t CameraParams::getFrameReadoutTimestamp(ICameraFrame* frame)
+{
+
+   CameraMetadata *result = static_cast<qmmfCameraFrame *>(frame)->getFrameInfoMetadataPtr();
+
+    auto entry = result->find(QCAMERA3_SENSOR_START_FRAME_READOUT);
+    if (0 < entry.count) {
+        return *entry.data.i64;
+    }else{
+        CAM_ERR("%s:%d ANDROID_SENSOR_ROLLING_SHUTTER_SKEW does not exist \n",__func__,__LINE__);
+        return 0;
+	}
+}
+
+uint64_t CameraParams::getFrameReadoutDuration(ICameraFrame* frame)
+{
+
+   CameraMetadata *result = static_cast<qmmfCameraFrame *>(frame)->getFrameInfoMetadataPtr();
+
+    auto entry = result->find(QCAMERA3_SENSOR_FRAME_READOUT_DURATION);
+    if (0 < entry.count) {
+        return *entry.data.i64;
+    }else{
+		CAM_ERR("%s:%d QCAMERA3_SENSOR_FRAME_READOUT_DURATION does not exist \n",__func__,__LINE__);
+		return 0;
+	}
+}
 
 } /* namespace camera */
 

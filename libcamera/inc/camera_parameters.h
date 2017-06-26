@@ -587,15 +587,43 @@ public:
      * Get exposure time (ns) of the requested frame (HAL3 only)
      *
      * @param value
+	 * @return Frame exposure time in nSec
      */
     uint64_t getFrameExposureTime(ICameraFrame* frame);
 
     /**
      * Get gain settings of the requested frame (HAL3 only)
      *
-     * @param value
+	 * @param value
      */
     int32_t getFrameGainValue(ICameraFrame* frame); 
+
+	/**
+	 * Get rolling shutter skew settings of the requested frame
+	 * (HAL3 only)
+     *
+	 * @param value
+	 * @return Rolling shutter skew duration in nSec
+     */
+	uint64_t getFrameRollingShutterSkew(ICameraFrame* frame);
+
+	 /**
+	 * Get readout timestamp of the requested frame (HAL3 only)
+     *
+          *@param value
+          *@return Readout timestamp in nSec
+     */
+	uint64_t getFrameReadoutTimestamp(ICameraFrame* frame);
+
+
+     /**
+	 * Get readout duration of the requested frame (HAL3 only)
+     *
+	 * @param value
+	 * @return Readout duration in nSecs
+     */
+	uint64_t getFrameReadoutDuration(ICameraFrame* frame);
+
 private:
 
     /**
