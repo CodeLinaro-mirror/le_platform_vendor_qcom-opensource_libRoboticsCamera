@@ -42,8 +42,6 @@
 #include "camera_memory.h"
 #include "qcamera2.h"
 
-#include "QCamera2_Ext.h"
-
 using namespace std;
 
 namespace camera
@@ -197,11 +195,6 @@ uint32_t QCamera2Frame::releaseRef()
     if (0 == refs_) {
         if (type == CAMERA_FRAME_VIDEO) {
             dev_->ops->release_recording_frame(dev_, data);
-        } else if (type == CAMERA_FRAME_PREVIEW) {
-            camera_device_ops_ext *extOps =
-               static_cast<camera_device_ops_ext*> (dev_->ops);
-            CAM_INFO("release preview frame");
-            extOps->release_preview_frame(dev_, data);
         }
     }
     return refs_;
