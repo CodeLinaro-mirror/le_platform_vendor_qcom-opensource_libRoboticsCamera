@@ -276,9 +276,9 @@ void qmmfCameraFrame::qmmf_camera_kpi_atrace(uint32_t camera_id,qmmfCameraFrame 
     char log_buffer[150];
     uint32_t frame_number;
 
-    frame_number = frame->meta_buffers_[0].cam_meta_frame_number;
     switch (frame->track_id_) {
       case CAMERA_QMMF_TRACK_PREVIEW:
+        frame_number = frame->meta_buffers_[0].cam_meta_frame_number;
         ::snprintf(log_buffer,
                    150,
                    "%s:camera id %d,frame number %d,CAMERA_FRAME_PREVIEW,exposure timestamp %lld",
@@ -286,6 +286,7 @@ void qmmfCameraFrame::qmmf_camera_kpi_atrace(uint32_t camera_id,qmmfCameraFrame 
         LIBCAM_KPI_DUMP_FRAME_TS(preview_frame_cnt, log_buffer);
         break;
       case CAMERA_QMMF_TRACK_VIDEO:
+        frame_number = frame->meta_buffers_[0].cam_meta_frame_number;
         ::snprintf(log_buffer,
                    150,
                    "%s,:camera id %d,frame number %d,CAMERA_FRAME_VIDEO,exposure timestamp %lld",
@@ -293,6 +294,7 @@ void qmmfCameraFrame::qmmf_camera_kpi_atrace(uint32_t camera_id,qmmfCameraFrame 
         LIBCAM_KPI_DUMP_FRAME_TS(video_frame_cnt, log_buffer);
         break;
       case CAMERA_QMMF_TRACK_PICTURE:
+        frame_number = frame->meta_buffer_.cam_meta_frame_number;
         ::snprintf(log_buffer,
                    150,
                    "%s:camera id %d,frame number %d,CAMERA_FRAME_SNAPSHOT,exposure timestamp %lld",
