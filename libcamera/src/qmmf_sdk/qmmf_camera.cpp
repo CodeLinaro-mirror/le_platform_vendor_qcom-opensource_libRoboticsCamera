@@ -261,6 +261,44 @@ status_t releaseAllFrames(){
   return EXIT_SUCCESS;
 }
 
+void qmmfCameraFrame::qmmf_camera_kpi_atrace(uint32_t camera_id,qmmfCameraFrame *frame) {
+
+    char log_buffer[150];
+    uint32_t frame_number;
+
+    frame_number = frame->meta_buffers_[0].cam_meta_frame_number;
+    switch (frame->track_id_) {
+      case CAMERA_QMMF_TRACK_PREVIEW:
+        ::snprintf(log_buffer,
+                   150,
+                   "%s:camera id %d,frame number %d,CAMERA_FRAME_PREVIEW,exposure timestamp %lld",
+                   __func__,camera_id,frame_number,frame->timeStamp);
+        LIBCAM_KPI_DUMP_FRAME_TS(preview_frame_cnt, log_buffer);
+        break;
+      case CAMERA_QMMF_TRACK_VIDEO:
+        ::snprintf(log_buffer,
+                   150,
+                   "%s,:camera id %d,frame number %d,CAMERA_FRAME_VIDEO,exposure timestamp %lld",
+                   __func__,camera_id,frame_number,frame->timeStamp);
+        LIBCAM_KPI_DUMP_FRAME_TS(video_frame_cnt, log_buffer);
+        break;
+      case CAMERA_QMMF_TRACK_PICTURE:
+        ::snprintf(log_buffer,
+                   150,
+                   "%s:camera id %d,frame number %d,CAMERA_FRAME_SNAPSHOT,exposure timestamp %lld",
+                   __func__,camera_id,frame_number,frame->timeStamp);
+        LIBCAM_KPI_DUMP_FRAME_TS(picture_frame_cnt, log_buffer);
+        break;
+      default:
+        ::snprintf(log_buffer,
+                   150,
+                   "%s:camera id %d,frame number %d,unsupported track_id %d",
+                   __func__,camera_id,frame_number,frame->track_id_);
+        LIBCAM_KPI_DUMP_FRAME_TS(picture_frame_cnt, log_buffer);
+    }
+}
+
+
 void qmmfCameraFrame::dispatchFrame(ICameraListener* listener,
                                   qmmf::recorder::Recorder *recorder,
                                   std::vector<BufferDescriptor> &buffers, 
@@ -292,32 +330,22 @@ void qmmfCameraFrame::dispatchFrame(ICameraListener* listener,
     frame->metadata = &(frame->metadata_);
 
     frame->acquireRef();
+
+#ifdef LIBCAM_LOG_LEVEL_KPI
+    qmmfCameraFrame::qmmf_camera_kpi_atrace(camera_id,frame);
+#endif
+
     switch (frame->track_id_) {
       case CAMERA_QMMF_TRACK_PREVIEW:
           frame->type_ = CAMERA_QMMF_TRACK_PREVIEW;
-#ifdef LIBCAM_LOG_LEVEL_KPI
-          char log_buffer_p[100];
-          ::snprintf(log_buffer_p, 100, "camera id(%d) dispatchFrame:CAMERA_FRAME_PREVIEW ",camera_id);
-          LIBCAM_KPI_DUMP_FRAME_TS(preview_frame_cnt, log_buffer_p);
-#endif
           listener->onPreviewFrame(static_cast<ICameraFrame*>(frame));
           break;
       case CAMERA_QMMF_TRACK_VIDEO:
           frame->type_ = CAMERA_QMMF_TRACK_VIDEO;
-#ifdef LIBCAM_LOG_LEVEL_KPI
-          char log_buffer_v[100];
-          ::snprintf(log_buffer_v, 100, "camera id(%d) dispatchFrame:CAMERA_FRAME_VIDEO ",camera_id);
-          LIBCAM_KPI_DUMP_FRAME_TS(video_frame_cnt, log_buffer_v);
-#endif
           listener->onVideoFrame(static_cast<ICameraFrame*>(frame));
           break;
       case CAMERA_QMMF_TRACK_PICTURE:
           frame->type_ = CAMERA_QMMF_TRACK_PICTURE;
-#ifdef LIBCAM_LOG_LEVEL_KPI
-          char log_buffer_s[100];
-          ::snprintf(log_buffer_s, 100, "camera id(%d) dispatchFrame:CAMERA_FRAME_SNAPSHOT ",camera_id);
-          LIBCAM_KPI_DUMP_FRAME_TS(picture_frame_cnt, log_buffer_s);
-#endif
           listener->onPictureFrame(static_cast<ICameraFrame*>(frame));
           break;
       default:
@@ -353,32 +381,22 @@ void qmmfCameraFrame::dispatchFrame(ICameraListener* listener,
     frame->metadata = &(frame->metadata_);
 
     frame->acquireRef();
+
+#ifdef LIBCAM_LOG_LEVEL_KPI
+    qmmfCameraFrame::qmmf_camera_kpi_atrace(camera_id,frame);
+#endif
+
     switch (frame->track_id_) {
       case CAMERA_QMMF_TRACK_PREVIEW:
           frame->type_ = CAMERA_QMMF_TRACK_PREVIEW;
-#ifdef LIBCAM_LOG_LEVEL_KPI
-          char log_buffer_p[100];
-          ::snprintf(log_buffer_p, 100, "camera id(%d) dispatchFrame:CAMERA_FRAME_PREVIEW ",camera_id);
-          LIBCAM_KPI_DUMP_FRAME_TS(preview_frame_cnt, log_buffer_p);
-#endif
           listener->onPreviewFrame(static_cast<ICameraFrame*>(frame));
           break;
       case CAMERA_QMMF_TRACK_VIDEO:
           frame->type_ = CAMERA_QMMF_TRACK_VIDEO;
-#ifdef LIBCAM_LOG_LEVEL_KPI
-          char log_buffer_v[100];
-          ::snprintf(log_buffer_v, 100, "camera id(%d) dispatchFrame:CAMERA_FRAME_VIDEO ",camera_id);
-          LIBCAM_KPI_DUMP_FRAME_TS(video_frame_cnt, log_buffer_v);
-#endif
           listener->onVideoFrame(static_cast<ICameraFrame*>(frame));
           break;
       case CAMERA_QMMF_TRACK_PICTURE:
           frame->type_ = CAMERA_QMMF_TRACK_PICTURE;
-#ifdef LIBCAM_LOG_LEVEL_KPI
-          char log_buffer_s[100];
-          ::snprintf(log_buffer_s, 100, "camera id(%d) dispatchFrame:CAMERA_FRAME_SNAPSHOT ",camera_id);
-          LIBCAM_KPI_DUMP_FRAME_TS(picture_frame_cnt, log_buffer_s);
-#endif
           listener->onPictureFrame(static_cast<ICameraFrame*>(frame));
           break;
       default:
