@@ -264,6 +264,19 @@ public:
      */
     void setPictureSize(const ImageSize& size);
 
+    /**
+     * get picture thumbnail size
+     *
+     * @return ImageSize
+     */
+    ImageSize getPictureThumbNailSize() const;
+
+    /**
+     * set picture thumbnail size
+     *
+     * @param size
+     */
+    void setPictureThumbNailSize(const ImageSize& size);
 
     /**
      * generic get function to get string representation of value of
