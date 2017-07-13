@@ -293,6 +293,30 @@ ImageSize CameraParams::getPictureSize() const
     return size;
 }
 
+ImageSize CameraParams::getPictureThumbNailSize() const
+{
+    ImageSize size;
+    const char *widthStr =
+        params_cast(priv_)->get(CameraParameters::KEY_JPEG_THUMBNAIL_WIDTH);
+    const char *heightStr =
+        params_cast(priv_)->get(CameraParameters::KEY_JPEG_THUMBNAIL_HEIGHT);
+
+    size.width = atoi(widthStr);
+    size.height = atoi(heightStr);
+    return size;
+}
+
+void CameraParams::setPictureThumbNailSize(const ImageSize& size)
+{
+    if (size.width * 3 == size.height * 4) {
+        params_cast(priv_)->set(CameraParameters::KEY_JPEG_THUMBNAIL_WIDTH, "320");
+        params_cast(priv_)->set(CameraParameters::KEY_JPEG_THUMBNAIL_HEIGHT, "240");
+    } else {
+        params_cast(priv_)->set(CameraParameters::KEY_JPEG_THUMBNAIL_WIDTH, "512");
+        params_cast(priv_)->set(CameraParameters::KEY_JPEG_THUMBNAIL_HEIGHT, "288");
+    }
+}
+
 int CameraParams::commit()
 {
     /* set the current state of paramters in camera device */
