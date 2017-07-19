@@ -265,7 +265,7 @@ ImageSize CameraParams::getVideoSize() const
     return size;
 }
 
-vector<ImageSize> CameraParams::getSupportedPictureSizes() const
+vector<ImageSize> CameraParams::getSupportedPictureSizes(std::string format) const
 {
     Vector<Size> sizes;
     vector<ImageSize> imgSizes;
