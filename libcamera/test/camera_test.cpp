@@ -883,7 +883,11 @@ int CameraTest::setParameters()
 			}
 
             params_.setPictureSize(picSize_);
-			printf("Setting snapshot size : %d x %d ", picSize_.width, picSize_.height );
+            printf("Setting snapshot size : %d x %d \n", picSize_.width, picSize_.height );
+
+            if (config_.snapshotFormat == JPEG_FORMAT) {
+                params_.setPictureThumbNailSize(picSize_);
+            }
 
             printf("%s:%d \n",__func__,__LINE__);
             for (size_t i = 0; i < caps_.focusModes.size(); i++) {

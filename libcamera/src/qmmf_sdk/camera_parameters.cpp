@@ -220,6 +220,18 @@ ImageSize CameraParams::getPictureSize() const
     return size;
 }
 
+ImageSize CameraParams::getPictureThumbNailSize() const
+{
+    ImageSize size;
+	CAM_PRINT("%s API is not supported for this target \n",__func__);
+    return size;
+}
+
+void CameraParams::setPictureThumbNailSize(const ImageSize& size)
+{
+	CAM_PRINT("%s API is not supported for this target \n",__func__);
+}
+
 int CameraParams::commit()
 {
     /* set the current state of paramters in camera device */
