@@ -547,6 +547,12 @@ void CameraParams::setPictureFormat(const string& value)
     CAM_ERR("%s:%d setPictureFormat is not implemented for HAL1\n",__func__,__LINE__);
 }
 
+void CameraParams::setAntibanding(const string& value)
+{
+    params_cast(priv_)->set(CameraParameters::KEY_ANTIBANDING,
+                            value.c_str());
+}
+
 void CameraParams::setManualExposure(int value)
 {
     params_cast(priv_)->set(KEY_QC_EXPOSURE_MANUAL, value);
