@@ -1100,6 +1100,12 @@ void CameraParams::setHorizontalMirror(bool value)
 	CAM_PRINT("%s API is deprecated for this target \n",__func__);
 }
 
+void CameraParams::setAntibanding(const string& value)
+{
+    CAM_PRINT("%s API is deprecated for this target \n",__func__);
+    return;
+}
+
 void CameraParams::setStatsLoggingMask(int value)
 {
 	CAM_PRINT("%s API is deprecated for this target \n",__func__);

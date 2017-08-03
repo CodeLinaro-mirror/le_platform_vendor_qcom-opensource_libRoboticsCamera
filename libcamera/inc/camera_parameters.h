@@ -597,6 +597,13 @@ public:
     void setStatsLoggingMask(int value);
 
     /**
+    * set anti-banding
+    *
+    * @param value
+    */
+    void setAntibanding(const std::string& value);
+
+    /**
      * Get exposure time (ns) of the requested frame (HAL3 only)
      *
      * @param value
