@@ -1130,7 +1130,10 @@ void qmmfCAMERA::qmmfTrackDataCB(uint32_t track_id, std::vector<BufferDescriptor
 	  
       if (findCameraMetaDataCount >= FRAME_METADATA_WAIT_MAX_ATTEMPT)
       {
-          CAM_ERR("Preview CB : ------- Element not found %d -----------",meta_frame_number);
+          CAM_ERR("%s camera id %d, track id %d,element %d not found meta, return buffer directly",
+               __func__,camera_id_,track_id,meta_frame_number);
+          recorder_.ReturnTrackBuffer(session_id_,track_id,buffers);
+          release_new_frame_in_progress_flag_ = false;
       }else{
 		  CAM_DBG("ResultCB : Frame# = %lld  A_TS = %lld Exp_t =  %lld \n",meta_frame_number, \
 						 result.find(ANDROID_SENSOR_TIMESTAMP).data.i64[0] , \
