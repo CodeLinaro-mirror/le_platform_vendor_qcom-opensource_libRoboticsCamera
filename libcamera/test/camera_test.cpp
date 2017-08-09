@@ -158,6 +158,8 @@ struct CameraCaps
     vector<VideoFPS> videoFpsValues;
     vector<string> previewFormats;
     string rawSize;
+	Range64 exposureRange;
+	Range gainRange;
 };
 
 enum OutputFormatType{
@@ -326,6 +328,8 @@ int CameraTest::initialize(int camId)
     caps_.videoFpsValues = params_.getSupportedVideoFps();
     caps_.previewFormats = params_.getSupportedPreviewFormats();
     caps_.rawSize = params_.get("raw-size");
+	caps_.exposureRange = params_.getManualExposureRange(config_.pSize, config_.fps);
+	caps_.gainRange = params_.getManualGainRange(config_.pSize, config_.fps);
     return 0;
 }
 
@@ -426,6 +430,9 @@ void CameraTest::onPreviewFrame(ICameraFrame* frame)
     pFpsAvg_ = ((pFpsAvg_ * pFrameCount_) + (1e9 / diff)) / (pFrameCount_ + 1);
     pFrameCount_++;
     pTimeStampPrev_  = frame->timeStamp;
+#if defined(_HAL3_CAMERA_)
+    static uint32_t printOnceCompletedflag=false;
+#endif
 
     if (pFrameCount_ > 0 && pFrameCount_ % 30 == 0) {
         char name[MAX_BUF_SIZE];
@@ -451,10 +458,20 @@ void CameraTest::onPreviewFrame(ICameraFrame* frame)
             dumpToFile(frame->data, frame->size, name, frame->timeStamp);
         }
 #if defined(_HAL3_CAMERA_)
+        if ( !printOnceCompletedflag ){
+                printf("%s:%d F_ts = %lld skew = %lld , Readout ts = %lld , duration = %lld\n",__func__,__LINE__,  \
+                                                                     frame->timeStamp,  \
+                                                                     params_.getFrameRollingShutterSkew(frame),  \
+                                                                     params_.getFrameReadoutTimestamp(frame),  \
+                                                                     params_.getFrameReadoutDuration(frame));
+                printOnceCompletedflag = true;
+        }
         //printf("Preview FPS = %.2f\n", pFpsAvg_);
-        printf("%s:%d F_ts = %lld exposure time = %lld gain = %d \n",__func__,__LINE__,frame->timeStamp, \
-                                                                     params_.getFrameExposureTime(frame), \
+        printf("%s:%d F_ts = %lld exposure time = %lld gain = %d\n",__func__,__LINE__,  \
+                                                                     frame->timeStamp,  \
+                                                                     params_.getFrameExposureTime(frame),  \
                                                                      params_.getFrameGainValue(frame));
+
 #endif
     }
 }
@@ -587,6 +604,10 @@ int CameraTest::printCapabilities()
     for (size_t i = 0; i < caps_.videoFpsValues.size(); i++) {
         printf("%d: %d\n", i, caps_.videoFpsValues[i]);
     }
+
+    printf("available manual exposure range: min = %lld , max = %lld \n", caps_.exposureRange.min, caps_.exposureRange.max);
+    printf("available manual gain range: min = %d , max = %d \n", caps_.gainRange.min, caps_.gainRange.max);
+
     return 0;
 }
 #define TOF_IRS_WIDTH 224
@@ -1027,7 +1048,6 @@ int CameraTest::run()
     printf("start preview\n");
     camera_->startPreview();
 
-#if 1
     /* Set parameters which are required after starting preview */
     switch(config_.func)
     {
@@ -1093,11 +1113,6 @@ int CameraTest::run()
         printf("commit failed\n");
         exit(EXIT_FAILURE);
     }
-
-#endif 
-
-
-
 
     if (config_.testVideo  == true ) {
         /* starts video stream. At every video frame onVideoFrame( )  callback is invoked */
