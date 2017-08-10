@@ -36,7 +36,6 @@
 
 namespace camera
 {
-
 /**
  * Image frame dimensions
  */
@@ -61,6 +60,16 @@ struct Range
 
     Range() : min(0), max(0), step(0) {}
     Range(int m, int x, int s) : min(m), max(x), step(s) {}
+};
+
+struct Range64
+{
+    uint64_t min;    /*!< minimum value */
+    uint64_t max;    /*!< maximum value */
+    uint64_t step;   /*!< step increment for intermediate values */
+
+    Range64() : min(0), max(0), step(0) {}
+    Range64(uint64_t m, uint64_t x, uint64_t s) : min(m), max(x), step(s) {}
 };
 
 /**
@@ -553,12 +562,12 @@ public:
      */
     void setPreviewFormat(const std::string& value);
 
-	/**
-	* set picture format (HAL3 only)
-	*
-	* @param value
-	*/
-	void setPictureFormat(const std::string& value); 
+     /**
+     * set picture format (HAL3 only)
+     *
+     * @param value
+     */
+     void setPictureFormat(const std::string& value);
 
      /**
      * set manual exposure in sensor
@@ -573,6 +582,26 @@ public:
      * @param value
      */
     void setManualGain(int value);
+
+    /**
+     * get range of manual exposure value accepted by by sensor
+     *
+     * @param size Image Size
+     & @param fps*
+     *
+     * @return Range : Min and Max values
+     **/
+    Range64 getManualExposureRange(ImageSize size, int fps);
+
+    /**
+     * get range of manual gain value accepted by by sensor
+     *
+     * @param size Image Size
+     & @param fps*
+     *
+     * @return Range : Min and Max values
+     */
+    Range getManualGainRange(ImageSize size, int fps);
 
     /**
      * set vertical flip bit in sensor
@@ -597,18 +626,53 @@ public:
     void setStatsLoggingMask(int value);
 
     /**
+    * set anti-banding
+    *
+    * @param value
+    */
+    void setAntibanding(const std::string& value);
+
+    /**
      * Get exposure time (ns) of the requested frame (HAL3 only)
      *
      * @param value
+	 * @return Frame exposure time in nSec
      */
     uint64_t getFrameExposureTime(ICameraFrame* frame);
 
     /**
      * Get gain settings of the requested frame (HAL3 only)
      *
-     * @param value
+	 * @param value
      */
     int32_t getFrameGainValue(ICameraFrame* frame); 
+
+	/**
+	 * Get rolling shutter skew settings of the requested frame
+	 * (HAL3 only)
+     *
+	 * @param value
+	 * @return Rolling shutter skew duration in nSec
+     */
+	uint64_t getFrameRollingShutterSkew(ICameraFrame* frame);
+
+	 /**
+	 * Get readout timestamp of the requested frame (HAL3 only)
+     *
+          *@param value
+          *@return Readout timestamp in nSec
+     */
+	uint64_t getFrameReadoutTimestamp(ICameraFrame* frame);
+
+
+     /**
+	 * Get readout duration of the requested frame (HAL3 only)
+     *
+	 * @param value
+	 * @return Readout duration in nSecs
+     */
+	uint64_t getFrameReadoutDuration(ICameraFrame* frame);
+
 private:
 
     /**
