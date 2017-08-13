@@ -36,7 +36,6 @@
 
 namespace camera
 {
-
 /**
  * Image frame dimensions
  */
@@ -61,6 +60,16 @@ struct Range
 
     Range() : min(0), max(0), step(0) {}
     Range(int m, int x, int s) : min(m), max(x), step(s) {}
+};
+
+struct Range64
+{
+    uint64_t min;    /*!< minimum value */
+    uint64_t max;    /*!< maximum value */
+    uint64_t step;   /*!< step increment for intermediate values */
+
+    Range64() : min(0), max(0), step(0) {}
+    Range64(uint64_t m, uint64_t x, uint64_t s) : min(m), max(x), step(s) {}
 };
 
 /**
@@ -553,12 +562,12 @@ public:
      */
     void setPreviewFormat(const std::string& value);
 
-	/**
-	* set picture format (HAL3 only)
-	*
-	* @param value
-	*/
-	void setPictureFormat(const std::string& value); 
+     /**
+     * set picture format (HAL3 only)
+     *
+     * @param value
+     */
+     void setPictureFormat(const std::string& value);
 
      /**
      * set manual exposure in sensor
@@ -573,6 +582,26 @@ public:
      * @param value
      */
     void setManualGain(int value);
+
+    /**
+     * get range of manual exposure value accepted by by sensor
+     *
+     * @param size Image Size
+     & @param fps*
+     *
+     * @return Range : Min and Max values
+     **/
+    Range64 getManualExposureRange(ImageSize size, int fps);
+
+    /**
+     * get range of manual gain value accepted by by sensor
+     *
+     * @param size Image Size
+     & @param fps*
+     *
+     * @return Range : Min and Max values
+     */
+    Range getManualGainRange(ImageSize size, int fps);
 
     /**
      * set vertical flip bit in sensor
