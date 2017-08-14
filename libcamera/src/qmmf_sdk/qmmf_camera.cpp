@@ -462,8 +462,7 @@ void qmmfCameraFrame::dispatchFrame(std::vector<ICameraListener *> listeners,
 qmmfCAMERA::qmmfCAMERA() :
     isPreviewRunning_(false),
     isVideoRunning_(false),
-	session_enabled_(false),
-    camera_error_(false)
+	session_enabled_(false)
 {
 }
 
@@ -836,33 +835,10 @@ status_t qmmfCAMERA::qmmfTakeSnapshot(uint32_t num_images) {
 	for (uint32_t i = 0; i < num_images; i++) {
 		meta_array.push_back(qmmf_camera_params_.static_default_meta_info);
 	}
-	char prop[PROPERTY_VALUE_MAX];
-	property_get("persist.qmmf.rec.test.snaptime",prop,"10");
-	uint32_t wait_time_secs = atoi (prop);
-
-	int32_t repeat = num_images;
-	do {
-		camera_error_ = false;
-		burst_snapshot_count_ = num_images;
-		ret = recorder_.CaptureImage(camera_id_,
-									qmmf_camera_params_.snapshot_image_param,
-									num_images, meta_array, cb);
+	ret = recorder_.CaptureImage(camera_id_, qmmf_camera_params_.snapshot_image_param, num_images, meta_array, cb);
 	if(ret != NO_ERROR) {
 		CAM_ERR("%s:%s CaptureImage Failed!!", TAG, __func__);
 	}
-	std::unique_lock<std::mutex> lock(snapshot_wait_lock_);
-	if (snapshot_wait_signal_.wait_for(lock,
-			std::chrono::milliseconds(wait_time_secs * 1000)) ==
-			std::cv_status::timeout) {
-		CAM_ERR("%s:%s Capture Image Timed out", TAG, __func__);
-	}
-	if (!camera_error_) {
-		CAM_ERR("%s:%s Capture Image Done", TAG, __func__);
-		break;
-	}
-
-	} while (repeat-- > 0);
-
 	CAM_INFO("%s:%s: Exit", TAG, __func__);
 	return ret;
 }
@@ -1086,11 +1062,6 @@ void qmmfCAMERA::qmmfSnapshotCb(uint32_t camera_id,
 										 camera_id,
 										 session_id_ ,CAMERA_QMMF_TRACK_PICTURE );
 #endif 
-	std::unique_lock<std::mutex> lock(snapshot_wait_lock_);
-	if (image_sequence_count == burst_snapshot_count_ - 1) {
-		snapshot_wait_signal_.notify_one();
-	}
-
 	CAM_INFO("%s:%s Exit", TAG, __func__);
 }
 
@@ -1098,11 +1069,6 @@ void qmmfCAMERA::RecorderCallbackHandler(qmmf::recorder::EventType event_type,
                                            void *event_data,
                                            size_t event_data_size) {
   CAM_INFO("%s:%s: Enter", TAG, __func__);
-  if (event_type == EventType::kCameraError) {
-    std::unique_lock<std::mutex> lock(snapshot_wait_lock_);
-    CAM_INFO("%s:%s: Found CameraError", TAG, __func__);
-    camera_error_ = true;
-  }
   CAM_INFO("%s:%s: Exit", TAG, __func__);
 }
 

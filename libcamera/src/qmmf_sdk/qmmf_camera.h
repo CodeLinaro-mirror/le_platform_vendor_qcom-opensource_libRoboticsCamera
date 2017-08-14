@@ -44,7 +44,6 @@
 #include <mutex> 
 #include <map>
 #include <vector>
-#include <condition_variable>
 
 #include <qmmf-sdk/qmmf_recorder.h>
 #include <qmmf-sdk/qmmf_recorder_params.h>
@@ -275,11 +274,6 @@ class qmmfCAMERA : public ICameraDevice
 	   Trackdata callback can occur during stop session.
 	   And stop session will wait for all buffers to be released */
 	bool release_new_frame_in_progress_flag_;
-
-	std::mutex               snapshot_wait_lock_;
-	std::condition_variable  snapshot_wait_signal_;
-	uint32_t                 burst_snapshot_count_;
-	bool                     camera_error_;
 public:
     qmmfCAMERA();
 
