@@ -372,11 +372,12 @@ void QCamera2::data_callback(int32_t msg_type,
                              void* user)
 {
     QCamera2* me = (QCamera2*)user;
-    pthread_mutex_lock(&streamMutex[msg_to_stream(msg_type)]);
     if (NULL == me) {
         CAM_ERR("failed");
         return;
     }
+
+    pthread_mutex_lock(&streamMutex[msg_to_stream(msg_type)]);
     if (((CAMERA_MSG_PREVIEW_FRAME == msg_type) ||
         (CAMERA_MSG_PREVIEW_METADATA == msg_type)) && (!isPreviewRunning_))
         goto exit;
@@ -396,12 +397,12 @@ void QCamera2::data_timestamp_callback(int64_t timestamp, int32_t msg_type,
                                        unsigned int index, void* user)
 {
     QCamera2* me = (QCamera2*)user;
-    pthread_mutex_lock(&streamMutex[msg_to_stream(msg_type)]);
     if (NULL == me) {
         CAM_ERR("failed");
         return;
     }
 
+    pthread_mutex_lock(&streamMutex[msg_to_stream(msg_type)]);
     if (((CAMERA_MSG_PREVIEW_FRAME == msg_type) ||
         (CAMERA_MSG_PREVIEW_METADATA == msg_type)) && (!isPreviewRunning_))
         goto exit;
@@ -501,6 +502,7 @@ int QCamera2::startPreview()
     pthread_mutex_lock(&streamMutex[msg_to_stream(CAMERA_MSG_PREVIEW_FRAME)]);
     if (isPreviewRequested_ && isPreviewRunning_) {
         CAM_ERR("preview is already started.");
+        pthread_mutex_unlock(&streamMutex[msg_to_stream(CAMERA_MSG_PREVIEW_FRAME)]);
         return -1;
     }
     isPreviewRequested_ = true;
@@ -558,8 +560,8 @@ int QCamera2::startRecording()
     if (rc == 0) {
         isVideoRunning_ = true;
     }
-    pthread_mutex_unlock(&streamMutex[msg_to_stream(CAMERA_MSG_VIDEO_FRAME)]);
 bail:
+    pthread_mutex_unlock(&streamMutex[msg_to_stream(CAMERA_MSG_VIDEO_FRAME)]);
     return rc;
 }
 
