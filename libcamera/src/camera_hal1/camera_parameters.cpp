@@ -265,7 +265,7 @@ ImageSize CameraParams::getVideoSize() const
     return size;
 }
 
-vector<ImageSize> CameraParams::getSupportedPictureSizes() const
+vector<ImageSize> CameraParams::getSupportedPictureSizes(std::string format) const
 {
     Vector<Size> sizes;
     vector<ImageSize> imgSizes;
@@ -291,6 +291,30 @@ ImageSize CameraParams::getPictureSize() const
     ImageSize size;
     params_cast(priv_)->getPictureSize(&size.width, &size.height);
     return size;
+}
+
+ImageSize CameraParams::getPictureThumbNailSize() const
+{
+    ImageSize size;
+    const char *widthStr =
+        params_cast(priv_)->get(CameraParameters::KEY_JPEG_THUMBNAIL_WIDTH);
+    const char *heightStr =
+        params_cast(priv_)->get(CameraParameters::KEY_JPEG_THUMBNAIL_HEIGHT);
+
+    size.width = atoi(widthStr);
+    size.height = atoi(heightStr);
+    return size;
+}
+
+void CameraParams::setPictureThumbNailSize(const ImageSize& size)
+{
+    if (size.width * 3 == size.height * 4) {
+        params_cast(priv_)->set(CameraParameters::KEY_JPEG_THUMBNAIL_WIDTH, "320");
+        params_cast(priv_)->set(CameraParameters::KEY_JPEG_THUMBNAIL_HEIGHT, "240");
+    } else {
+        params_cast(priv_)->set(CameraParameters::KEY_JPEG_THUMBNAIL_WIDTH, "512");
+        params_cast(priv_)->set(CameraParameters::KEY_JPEG_THUMBNAIL_HEIGHT, "288");
+    }
 }
 
 int CameraParams::commit()
@@ -523,6 +547,12 @@ void CameraParams::setPictureFormat(const string& value)
     CAM_ERR("%s:%d setPictureFormat is not implemented for HAL1\n",__func__,__LINE__);
 }
 
+void CameraParams::setAntibanding(const string& value)
+{
+    params_cast(priv_)->set(CameraParameters::KEY_ANTIBANDING,
+                            value.c_str());
+}
+
 void CameraParams::setManualExposure(int value)
 {
     params_cast(priv_)->set(KEY_QC_EXPOSURE_MANUAL, value);
@@ -531,6 +561,60 @@ void CameraParams::setManualExposure(int value)
 void CameraParams::setManualGain(int value)
 {
     params_cast(priv_)->set(KEY_QC_GAIN_MANUAL, value);
+}
+
+Range64 CameraParams::getManualExposureRange(ImageSize size, int fps){
+	Range64 range;
+    range.min = 0, range.max = 0, range.step = 0;
+    char buffer[256];
+    const string str(params_cast(priv_)->get(KEY_QC_EXPOSURE_CTRL_INFO));
+    CAM_INFO("%s, string: %s\n", __func__, str.c_str());
+
+    snprintf(buffer, sizeof(buffer), "%dx%d", size.width, size.height);
+    CAM_INFO("%s, string: %s\n", __func__, buffer);
+
+    const char *start = strstr(str.c_str(), buffer);
+    if (start == NULL) {
+        CAM_ERR("%s, no this resolution(%s)\n", __func__, buffer);
+    }
+
+    range.min = 0;
+    start = strstr(str.c_str(), "max_frame_length_lines:");
+    if (start == NULL) {
+        CAM_ERR("%s, cant find max_frame_length_lines\n", __func__);
+    }
+    range.max = atoi(start + strlen("max_frame_length_lines:"));
+
+
+	return range;
+}
+
+Range CameraParams::getManualGainRange(ImageSize size, int fps){
+	Range range;
+    range.min = 0, range.max = 0, range.step = 0;
+
+    char buffer[256];
+    const string str(params_cast(priv_)->get(KEY_QC_EXPOSURE_CTRL_INFO));
+    CAM_INFO("%s, string: %s\n", __func__, str.c_str());
+    snprintf(buffer, sizeof(buffer), "%dx%d", size.width, size.height);
+    CAM_INFO("%s, string: %s\n", __func__, buffer);
+
+    const char *start = strstr(str.c_str(), buffer);
+    if (start == NULL) {
+        CAM_ERR("%s, no this resolution(%s)\n", __func__, buffer);
+    }
+    start = strstr(str.c_str(), "min_gain:");
+    if (start == NULL) {
+        CAM_ERR("%s, cant find min_gain\n", __func__);
+    }
+    range.min = atoi(start + strlen("min_gain:"));
+
+    start = strstr(str.c_str(), "max_gain:");
+    if (start == NULL) {
+        CAM_ERR("%s, Cant find max_gain\n", __func__);
+    }
+    range.max = atoi(start + strlen("max_gain:"));
+	return range;
 }
 
 void CameraParams::setVerticalFlip(bool value)

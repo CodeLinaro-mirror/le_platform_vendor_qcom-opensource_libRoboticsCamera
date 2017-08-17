@@ -42,6 +42,8 @@ using namespace std;
 using namespace android;
 using namespace qcamera;
 
+#define NANOSEC_PER_SEC 1000000000
+
 namespace camera
 {
 
@@ -169,15 +171,25 @@ ImageSize CameraParams::getVideoSize() const
     return size;
 }
 
-vector<ImageSize> CameraParams::getSupportedPictureSizes() const
+vector<ImageSize> CameraParams::getSupportedPictureSizes(std::string format) const
 {
 	vector<ImageSize> imgSizes;
 	uint32_t width,height;
 	camera_metadata_entry_t entry;
-
+	camera_metadata_tag metaTag;
 	params_cast(priv_)->mutexLock();
-	if ((params_cast(priv_)->static_default_meta_info.exists(ANDROID_SCALER_AVAILABLE_PROCESSED_SIZES))){
-		entry = params_cast(priv_)->static_default_meta_info.find(ANDROID_SCALER_AVAILABLE_PROCESSED_SIZES);
+
+	if (format == FORMAT_JPEG) {
+	   metaTag = ANDROID_SCALER_AVAILABLE_PROCESSED_SIZES;
+	} else if ( format == FORMAT_RAW10 ) {
+	   metaTag = ANDROID_SCALER_AVAILABLE_RAW_SIZES;
+	} else {
+	  CAM_ERR("%s:%d invalid picture format %s",__func__,__LINE__, format.c_str());
+	  goto bail;
+	}
+
+	if ((params_cast(priv_)->static_default_meta_info.exists(metaTag))) {
+		entry = params_cast(priv_)->static_default_meta_info.find(metaTag);
 		CAM_DBG("%s:%d ANDROID_SCALER_AVAILABLE_PROCESSED_SIZES count = %d ",__func__,__LINE__,entry.count);
 		for (uint32_t i = 0 ; i < entry.count; i += 2) {
 			width = entry.data.i32[i+0];
@@ -186,8 +198,9 @@ vector<ImageSize> CameraParams::getSupportedPictureSizes() const
 			CAM_DBG("Preview Sizes : %d x %d \n",width ,height);
 		}
 	}else{
-		CAM_ERR("%s:%d ANDROID_SCALER_AVAILABLE_PROCESSED_SIZES does not exist",__func__,__LINE__);
+		CAM_ERR("%s:%d metatag = %d  does not exist",__func__,__LINE__, metaTag );
 	}
+bail:
 	params_cast(priv_)->mutexUnlock();
 	return imgSizes;
 }
@@ -209,6 +222,18 @@ ImageSize CameraParams::getPictureSize() const
     return size;
 }
 
+ImageSize CameraParams::getPictureThumbNailSize() const
+{
+    ImageSize size;
+	CAM_PRINT("%s API is not supported for this target \n",__func__);
+    return size;
+}
+
+void CameraParams::setPictureThumbNailSize(const ImageSize& size)
+{
+	CAM_PRINT("%s API is not supported for this target \n",__func__);
+}
+
 int CameraParams::commit()
 {
     /* set the current state of paramters in camera device */
@@ -224,6 +249,7 @@ string CameraParams::get(const string& key) const
 
 void CameraParams::set(const string& key, const string& value)
 {
+	//CAM_PRINT("%s API is deprecated for this target \n",__func__);
     return;
 }
 
@@ -882,7 +908,7 @@ std::vector<VideoFPS> CameraParams::getSupportedVideoFps() const
 				  }
 				  
 				  switch (possibleVideoFPSXX) {
-             		  CAM_PRINT("%s:%d Add fps = %d ",__func__,__LINE__,entry.data.i32[i]);
+             		  CAM_DBG("%s:%d Add fps = %d ",__func__,__LINE__,entry.data.i32[i]);
 					  case VIDEO_FPS_1X:
 						  values.push_back(VIDEO_FPS_1X);
 						  break;
@@ -975,7 +1001,6 @@ string CameraParams::getPreviewFormat() const
 		 format = FORMAT_NV12_VENUS;
 	 } else{
 		 CAM_ERR("%s:%d Error : format not in list \n",__func__,__LINE__);
-		 assert(1);
 	 }
 
     return format;
@@ -992,7 +1017,6 @@ void CameraParams::setPreviewFormat(const string& value)
 		params_cast(priv_)->track_params_ptr[CAMERA_QMMF_TRACK_PREVIEW]->format_type = qmmf::VideoFormat::kYUV;
 	} else{
 		CAM_ERR("%s:%d Error : unsupport format \n",__func__,__LINE__);
-		assert(1);
 	}
 	params_cast(priv_)->mutexUnlock();
 	return;
@@ -1009,7 +1033,6 @@ void CameraParams::setPictureFormat(const string& value)
 		params_cast(priv_)->snapshot_image_param.image_format = ImageFormat::kNV12;
 	} else{
 		CAM_ERR("%s:%d Error : unsupport format \n",__func__,__LINE__);
-		assert(1);
 	}
 	params_cast(priv_)->mutexUnlock();
 	return;
@@ -1070,6 +1093,43 @@ void CameraParams::setManualGain(int value)
   params_cast(priv_)->mutexUnlock();
 }
 
+Range64 CameraParams::getManualExposureRange(ImageSize size, int fps){
+	Range64 range;
+
+	params_cast(priv_)->mutexLock();
+	camera_metadata_entry_t  entry = params_cast(priv_)->static_default_meta_info.find(ANDROID_SENSOR_INFO_EXPOSURE_TIME_RANGE);
+	if (entry.count >= 2) {
+		range.min = entry.data.i64[0];
+		range.max = entry.data.i64[1];
+		CAM_DBG("%s:%d ANDROID_SENSOR_INFO_EXPOSURE_TIME_RANGE min = %lld , max = %lld \n",__func__,__LINE__, range.min,range.max]);
+	}else{
+		CAM_ERR("%s:%d ANDROID_SENSOR_INFO_EXPOSURE_TIME_RANGE does not exist \n",__func__,__LINE__);
+	}
+
+	uint64_t  maxPossibleExposurse = NANOSEC_PER_SEC/ fps;
+	if ( range.max > maxPossibleExposurse ){
+		range.max  = maxPossibleExposurse;
+	}
+
+	params_cast(priv_)->mutexUnlock();
+	return range;
+}
+
+Range CameraParams::getManualGainRange(ImageSize size, int fps){
+	Range range;
+	params_cast(priv_)->mutexLock();
+	camera_metadata_entry_t  entry = params_cast(priv_)->static_default_meta_info.find(ANDROID_SENSOR_INFO_SENSITIVITY_RANGE);
+	if (entry.count >= 2) {
+		range.min = entry.data.i32[0];
+		range.max = entry.data.i32[1];
+		CAM_DBG("%s:%d ANDROID_SENSOR_INFO_SENSITIVITY_RANGE min = %lld , max = %lld \n",__func__,__LINE__, range.min,range.max]);
+	}else{
+		CAM_ERR("%s:%d ANDROID_SENSOR_INFO_SENSITIVITY_RANGE does not exist \n",__func__,__LINE__);
+	}
+	params_cast(priv_)->mutexUnlock();
+	return range;
+}
+
 void CameraParams::setVerticalFlip(bool value)
 {
 	CAM_PRINT("%s API is deprecated for this target \n",__func__);
@@ -1078,6 +1138,12 @@ void CameraParams::setVerticalFlip(bool value)
 void CameraParams::setHorizontalMirror(bool value)
 {
 	CAM_PRINT("%s API is deprecated for this target \n",__func__);
+}
+
+void CameraParams::setAntibanding(const string& value)
+{
+    CAM_PRINT("%s API is deprecated for this target \n",__func__);
+    return;
 }
 
 void CameraParams::setStatsLoggingMask(int value)
@@ -1094,8 +1160,8 @@ uint64_t CameraParams::getFrameExposureTime(ICameraFrame* frame)
     if (0 < entry.count) {
         return *entry.data.i64;
     }else{
-		CAM_ERR("%s:%d ANDROID_SENSOR_EXPOSURE_TIME does not exist \n",__func__,__LINE__);
-      	return 0;
+        CAM_ERR("%s:%d ANDROID_SENSOR_EXPOSURE_TIME does not exist \n",__func__,__LINE__);
+        return 0;
     }
 }
 
@@ -1108,11 +1174,52 @@ int32_t CameraParams::getFrameGainValue(ICameraFrame* frame)
     if (0 < entry.count) {
         return static_cast<int32_t>(*entry.data.i32);
     }else{
-		CAM_ERR("%s:%d ANDROID_SENSOR_SENSITIVITY does not exist \n",__func__,__LINE__);
-      	return 0;
+        CAM_ERR("%s:%d ANDROID_SENSOR_SENSITIVITY does not exist \n",__func__,__LINE__);
+        return 0;
     }
 }
 
+uint64_t CameraParams::getFrameRollingShutterSkew(ICameraFrame* frame)
+{
+
+   CameraMetadata *result = static_cast<qmmfCameraFrame *>(frame)->getFrameInfoMetadataPtr();
+
+    auto entry = result->find(ANDROID_SENSOR_ROLLING_SHUTTER_SKEW);
+    if (0 < entry.count) {
+        return *entry.data.i64;
+    }else{
+        CAM_ERR("%s:%d ANDROID_SENSOR_ROLLING_SHUTTER_SKEW does not exist \n",__func__,__LINE__);
+        return 0;
+    }
+}
+
+uint64_t CameraParams::getFrameReadoutTimestamp(ICameraFrame* frame)
+{
+
+   CameraMetadata *result = static_cast<qmmfCameraFrame *>(frame)->getFrameInfoMetadataPtr();
+
+    auto entry = result->find(QCAMERA3_SENSOR_START_FRAME_READOUT);
+    if (0 < entry.count) {
+        return *entry.data.i64;
+    }else{
+        CAM_ERR("%s:%d ANDROID_SENSOR_ROLLING_SHUTTER_SKEW does not exist \n",__func__,__LINE__);
+        return 0;
+	}
+}
+
+uint64_t CameraParams::getFrameReadoutDuration(ICameraFrame* frame)
+{
+
+   CameraMetadata *result = static_cast<qmmfCameraFrame *>(frame)->getFrameInfoMetadataPtr();
+
+    auto entry = result->find(QCAMERA3_SENSOR_FRAME_READOUT_DURATION);
+    if (0 < entry.count) {
+        return *entry.data.i64;
+    }else{
+		CAM_ERR("%s:%d QCAMERA3_SENSOR_FRAME_READOUT_DURATION does not exist \n",__func__,__LINE__);
+		return 0;
+	}
+}
 
 } /* namespace camera */
 

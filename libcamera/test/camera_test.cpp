@@ -148,7 +148,7 @@ using namespace camera;
 
 struct CameraCaps
 {
-    vector<ImageSize> pSizes, vSizes, picSizes;
+    vector<ImageSize> pSizes, vSizes, picSizes,rawPicSizes;
     vector<string> focusModes, wbModes, isoModes;
 #if defined(_HAL3_CAMERA_)
     vector<string> edgeModes, tonemap_modes;
@@ -158,6 +158,8 @@ struct CameraCaps
     vector<VideoFPS> videoFpsValues;
     vector<string> previewFormats;
     string rawSize;
+	Range64 exposureRange;
+	Range gainRange;
 };
 
 enum OutputFormatType{
@@ -202,13 +204,13 @@ struct TestConfig
     ImageSize pSize;
     ImageSize vSize;
     ImageSize picSize;
-    int picSizeIdx;
     int fps;
     AppLoglevel logLevel;
     int storagePath;
     int statsLogMask;
     string focusModeStr;
     uint32_t num_images;
+    string antibanding;
 };
 
 /**
@@ -277,7 +279,7 @@ CameraTest::CameraTest() :
 }
 
 CameraTest::CameraTest(TestConfig config) :
-	camera_(NULL),
+    camera_(NULL),
     vFrameCount_(0),
     pFrameCount_(0),
     vFpsAvg_(0.0f),
@@ -310,7 +312,8 @@ int CameraTest::initialize(int camId)
     /* query capabilities */
     caps_.pSizes = params_.getSupportedPreviewSizes();
     caps_.vSizes = params_.getSupportedVideoSizes();
-    caps_.picSizes = params_.getSupportedPictureSizes();
+    caps_.picSizes = params_.getSupportedPictureSizes(FORMAT_JPEG);
+    caps_.rawPicSizes = params_.getSupportedPictureSizes(FORMAT_RAW10);
     caps_.focusModes = params_.getSupportedFocusModes();
     caps_.wbModes = params_.getSupportedWhiteBalance();
 #if defined(_HAL3_CAMERA_)
@@ -319,12 +322,14 @@ int CameraTest::initialize(int camId)
 #endif
     caps_.isoModes = params_.getSupportedISO();
     caps_.brightness = params_.getSupportedBrightness();
-        caps_.sharpness = params_.getSupportedSharpness();
+    caps_.sharpness = params_.getSupportedSharpness();
     caps_.contrast = params_.getSupportedContrast();
     caps_.previewFpsRanges = params_.getSupportedPreviewFpsRanges();
     caps_.videoFpsValues = params_.getSupportedVideoFps();
     caps_.previewFormats = params_.getSupportedPreviewFormats();
     caps_.rawSize = params_.get("raw-size");
+	caps_.exposureRange = params_.getManualExposureRange(config_.pSize, config_.fps);
+	caps_.gainRange = params_.getManualGainRange(config_.pSize, config_.fps);
     return 0;
 }
 
@@ -425,6 +430,9 @@ void CameraTest::onPreviewFrame(ICameraFrame* frame)
     pFpsAvg_ = ((pFpsAvg_ * pFrameCount_) + (1e9 / diff)) / (pFrameCount_ + 1);
     pFrameCount_++;
     pTimeStampPrev_  = frame->timeStamp;
+#if defined(_HAL3_CAMERA_)
+    static uint32_t printOnceCompletedflag=false;
+#endif
 
     if (pFrameCount_ > 0 && pFrameCount_ % 30 == 0) {
         char name[MAX_BUF_SIZE];
@@ -450,33 +458,43 @@ void CameraTest::onPreviewFrame(ICameraFrame* frame)
             dumpToFile(frame->data, frame->size, name, frame->timeStamp);
         }
 #if defined(_HAL3_CAMERA_)
+        if ( !printOnceCompletedflag ){
+                printf("%s:%d F_ts = %lld skew = %lld , Readout ts = %lld , duration = %lld\n",__func__,__LINE__,  \
+                                                                     frame->timeStamp,  \
+                                                                     params_.getFrameRollingShutterSkew(frame),  \
+                                                                     params_.getFrameReadoutTimestamp(frame),  \
+                                                                     params_.getFrameReadoutDuration(frame));
+                printOnceCompletedflag = true;
+        }
         //printf("Preview FPS = %.2f\n", pFpsAvg_);
-        printf("%s:%d F_ts = %lld exposure time = %lld gain = %d \n",__func__,__LINE__,frame->timeStamp, \
-                                                                     params_.getFrameExposureTime(frame), \
+        printf("%s:%d F_ts = %lld exposure time = %lld gain = %d\n",__func__,__LINE__,  \
+                                                                     frame->timeStamp,  \
+                                                                     params_.getFrameExposureTime(frame),  \
                                                                      params_.getFrameGainValue(frame));
+
 #endif
     }
 }
 
 void CameraTest::onPictureFrame(ICameraFrame* frame)
 {
-    char jpgName[MAX_BUF_SIZE];
-    char rawName[MAX_BUF_SIZE];
+    char imageName[MAX_BUF_SIZE];
+
     if (config_.snapshotFormat == RAW_FORMAT) {
         if(config_.storagePath ==1){
-                snprintf(rawName, MAX_BUF_SIZE, QCAMERA_DUMP_LOCATION "snapshot_%s_mipi_%s.raw",
-                         caps_.rawSize.c_str(),getStringFromEnum(config_.func).c_str());
+                snprintf(imageName, MAX_BUF_SIZE, QCAMERA_DUMP_LOCATION "snapshot_mipi_raw10_%dx%d_%lld_%s.raw", picSize_.width, picSize_.height,frame->timeStamp,getStringFromEnum(config_.func).c_str());
         }else
-                snprintf(rawName, MAX_BUF_SIZE, "snapshot_%s_mipi_%s.raw", caps_.rawSize.c_str(),getStringFromEnum(config_.func).c_str());
-        dumpToFile(frame->data, frame->size, rawName, frame->timeStamp);
+                snprintf(imageName, MAX_BUF_SIZE, "snapshot_mipi_raw10_%dx%d_%lld_%s.raw", picSize_.width, picSize_.height,frame->timeStamp,getStringFromEnum(config_.func).c_str());
+        
     } else {
         if(config_.storagePath ==1){
-                snprintf(jpgName, MAX_BUF_SIZE, QCAMERA_DUMP_LOCATION "snapshot_%dx%d_%s.jpg",
-                      picSize_.width, picSize_.height,getStringFromEnum(config_.func).c_str());
+                snprintf(imageName, MAX_BUF_SIZE, QCAMERA_DUMP_LOCATION "snapshot_%dx%d_%lld_%s.jpg", picSize_.width, picSize_.height,frame->timeStamp,getStringFromEnum(config_.func).c_str());
         }else
-                snprintf(jpgName, MAX_BUF_SIZE, "snapshot_%dx%d_%" PRIu64 ".jpg", picSize_.width, picSize_.height,frame->timeStamp);
-                dumpToFile(frame->data, frame->size, jpgName, frame->timeStamp);
+                snprintf(imageName, MAX_BUF_SIZE, "snapshot_%dx%d_%lld_%s.jpg", picSize_.width, picSize_.height,frame->timeStamp,getStringFromEnum(config_.func).c_str());
     }
+
+
+    dumpToFile(frame->data, frame->size, imageName, frame->timeStamp);
     /* notify the waiting thread about picture done */
     pthread_mutex_lock(&mutexPicDone);
     isPicDone = true;
@@ -499,7 +517,7 @@ void CameraTest::onPictureFrame(ICameraFrame* frame)
  */
 void CameraTest::onVideoFrame(ICameraFrame* frame)
 {
-	uint64_t diff = frame->timeStamp - vTimeStampPrev_;
+    uint64_t diff = frame->timeStamp - vTimeStampPrev_;
     vFpsAvg_ = ((vFpsAvg_ * vFrameCount_) + (1e9 / diff)) / (vFrameCount_ + 1);
     vFrameCount_++;
     vTimeStampPrev_  = frame->timeStamp;
@@ -533,9 +551,13 @@ int CameraTest::printCapabilities()
     for (size_t i = 0; i < caps_.vSizes.size(); i++) {
         printf("%d: %d x %d\n", i, caps_.vSizes[i].width, caps_.vSizes[i].height);
     }
-    printf("available picture sizes:\n");
+    printf("available jpeg picture sizes:\n");
     for (size_t i = 0; i < caps_.picSizes.size(); i++) {
         printf("%d: %d x %d\n", i, caps_.picSizes[i].width, caps_.picSizes[i].height);
+    }
+    printf("available raw picture sizes:\n");
+    for (size_t i = 0; i < caps_.rawPicSizes.size(); i++) {
+        printf("%d: %d x %d\n", i, caps_.rawPicSizes[i].width, caps_.rawPicSizes[i].height);
     }
     printf("available preview formats:\n");
     for (size_t i = 0; i < caps_.previewFormats.size(); i++) {
@@ -582,6 +604,10 @@ int CameraTest::printCapabilities()
     for (size_t i = 0; i < caps_.videoFpsValues.size(); i++) {
         printf("%d: %d\n", i, caps_.videoFpsValues[i]);
     }
+
+    printf("available manual exposure range: min = %lld , max = %lld \n", caps_.exposureRange.min, caps_.exposureRange.max);
+    printf("available manual gain range: min = %d , max = %d \n", caps_.gainRange.min, caps_.gainRange.max);
+
     return 0;
 }
 #define TOF_IRS_WIDTH 224
@@ -629,9 +655,11 @@ const char usageStr[] =
     "                    - stereoVGA      ( 1280x480 : Stereo only - Max resolution )\n"
     "                    - stereoQVGA     ( 640x240  : Stereo only )\n"
     "                    - disable        ( do not start video stream )\n"
-    "  -n              take a picture with  max resolution of camera ( disabled by default)\n"
-    "                  $camera-test -f <type> -i -n <num_of_snapshot> to find max picture size\n"
+    "  -j <value>      Snapshot Format\n"
+    "                     jpeg : JPEG format (default)\n"
+    "                     raw  : Full-size MIPI RAW format\n"
     "  -s <size>       take pickture at set resolution ( disabled by default) \n"
+    "                    - MAX            ( max picture resolution supported by sensor"            
     "                    - 4k             ( imx sensor only ) \n"
     "                    - 1080p          ( imx sensor only ) \n"
     "                    - 720p           ( imx sensor only ) \n"
@@ -639,6 +667,8 @@ const char usageStr[] =
     "                    - QVGA           ( 320x240 ) \n"
     "                    - stereoVGA      ( 1280x480 : Stereo only - Max resolution )\n"
     "                    - stereoQVGA     ( 640x240  : Stereo only )\n"
+    "  -b <num>        Snapshot burst mode \n"
+    "                     num : is the number of burst snapshot (default = 1 when snapshot enabled) \n"
     "  -e <value>      set exposure control (only for ov7251)\n"
     "                     min - 0\n"
     "                     max - 65535\n"
@@ -652,15 +682,12 @@ const char usageStr[] =
     "  -o <value>      Output format\n"
     "                     0 :YUV format (default)\n"
     "                     1 : RAW format [tracking, left and right only] (default of tracking)\n"
-    "  -j <value>      Snapshot Format\n"
-    "                     jpeg : JPEG format (default)\n"
-    "                     raw  : Full-size MIPI RAW format\n"
     "  -V <level>      syslog level [0]\n"
     "                    0: silent\n"
     "                    1: error\n"
     "                    2: info\n"
     "                    3: debug\n"
-    " -S <MASK>         Enable stats log\n"
+    "  -S <MASK>       Enable stats log\n"
     "                    0x00:  STATS_NO_LOG , ( Default )\n"
     "                    0x01:  STATS_AEC_LOG_MASK  (1 << 0)\n"
     "                    0x02:  STATS_AWB_LOG_MASK  (1 << 1)\n"
@@ -668,7 +695,7 @@ const char usageStr[] =
     "                    0x08:  STATS_ASD_LOG_MASK  (1 << 3)\n"
     "                    0x10:  STATS_AFD_LOG_MASK  (1 << 4)\n"
     "                    0x1F:  STATS_ALL_LOG\n"
-    "  -u <value>       focus mode \n"
+    "  -u <value>      focus mode \n"
     "                     auto\n"
     "                     infinity\n"
     "                     macro\n"
@@ -679,6 +706,11 @@ const char usageStr[] =
     "  -P              picture storage path\n"
     "                    0: default path\n"
     "                    1: Customization storage path\n"
+    "  -A              set anti-banding\n"
+    "                    auto\n"
+    "                    50hz\n"
+    "                    60hz\n"
+    "                    off  (default)\n"
     "  -h              print this message\n"
 ;
 
@@ -703,7 +735,7 @@ int CameraTest::setFPSindex(int fps, int &pFpsIdx, int &vFpsIdx)
     int defaultPrevFPSIndex = -1;
     int defaultVideoFPSIndex = -1;
     size_t i;
-	int rc = 0;
+    int rc = 0;
     for (i = 0; i < caps_.previewFpsRanges.size(); i++) {
         if (  (caps_.previewFpsRanges[i].max)/1000 == fps )
         {
@@ -779,85 +811,111 @@ int CameraTest::setParameters()
     int pFpsIdx = 3;
     int vFpsIdx = 3;
     int prevFmtIdx = 0;
-	int rc = 0;
+    int rc = 0;
 #endif 
-	int focusModeIdx = 0;
-	int pFpsIdx = 3;
+    size_t index;
+    int focusModeIdx = 0;
+    int pFpsIdx = 3;
     int vFpsIdx = 3;
+    vector<ImageSize> supportedSnapshotSizes;
 
     pSize_ = config_.pSize;
     vSize_ = config_.vSize;
     picSize_ = config_.picSize;
     printf("config_.func %d\n", config_.func);
-	switch ( config_.func ){
-		case CAM_FUNC_TRACKING:
-			if (config_.outputFormat == RAW_FORMAT) {
-				/* Do not turn on videostream for tracking camera in RAW format */
-				config_.testVideo = false;
-				printf("Setting output = RAW_FORMAT for tracking camera sensor \n");
-				params_.set("preview-format", "bayer-rggb");
-				params_.set("picture-format", "bayer-mipi-10gbrg");
-				params_.set("raw-size", "640x480");
+    switch ( config_.func ){
+        case CAM_FUNC_TRACKING:
+            if (config_.outputFormat == RAW_FORMAT) {
+                /* Do not turn on videostream for tracking camera in RAW format */
+                config_.testVideo = false;
+                printf("Setting output = RAW_FORMAT for tracking camera sensor \n");
+                params_.set("preview-format", "bayer-rggb");
+                params_.set("picture-format", "bayer-mipi-10gbrg");
+                params_.set("raw-size", "640x480");
 #if defined(_HAL3_CAMERA_)
-				params_.setPreviewFormat(FORMAT_RAW10);
+                params_.setPreviewFormat(FORMAT_RAW10);
 #endif
-			}
-			break;
-        case CAM_FUNC_TOF:
-        if (config_.outputFormat == RAW_FORMAT) {
-            /* Do not turn on videostream for tof camera in RAW format */
-            config_.testVideo = false;
-            printf("Setting output = RAW_FORMAT for tof camera sensor \n");
-            params_.set("preview-format", "bayer-mipi-12bggr");
-            params_.set("raw-size", "224x172");
-            params_.setPreviewFormat(FORMAT_RAW12);
-        }
+            }
         break;
-		case CAM_FUNC_LEFT_SENSOR:
-			if (config_.outputFormat == RAW_FORMAT) {
-				/* Do not turn on videostream for tracking camera in RAW format */
-				config_.testVideo = false;
-				printf("Setting output = RAW_FORMAT for tracking camera sensor \n");
-				params_.set("preview-format", "bayer-rggb");
-				params_.set("picture-format", "bayer-mipi-10gbrg");
-				params_.set("raw-size", "640x480");
-			}
-			break;
-		case CAM_FUNC_RIGHT_SENSOR:
-			if (config_.outputFormat == RAW_FORMAT) {
-				/* Do not turn on videostream for tracking camera in RAW format */
-				config_.testVideo = false;
-				printf("Setting output = RAW_FORMAT for tracking camera sensor \n");
-				params_.set("preview-format", "bayer-rggb");
-				params_.set("picture-format", "bayer-mipi-10gbrg");
-				params_.set("raw-size", "640x480");
-			}
-			break;
-		case CAM_FUNC_STEREO:
-			break;
-		case CAM_FUNC_HIRES:
-		    if (config_.picSizeIdx != -1 ) {
-		        picSize_ = caps_.picSizes[config_.picSizeIdx];
-		        config_.picSize = picSize_;
-		    } else {
-		        picSize_ = config_.picSize;
-		    }
-
-
+        case CAM_FUNC_TOF:
+            if (config_.outputFormat == RAW_FORMAT) {
+                /* Do not turn on videostream for tof camera in RAW format */
+                config_.testVideo = false;
+                printf("Setting output = RAW_FORMAT for tof camera sensor \n");
+                params_.set("preview-format", "bayer-mipi-12bggr");
+                params_.set("raw-size", "224x172");
+                params_.setPreviewFormat(FORMAT_RAW12);
+            }
+            break;
+        case CAM_FUNC_LEFT_SENSOR:
+            if (config_.outputFormat == RAW_FORMAT) {
+                /* Do not turn on videostream for tracking camera in RAW format */
+                config_.testVideo = false;
+                printf("Setting output = RAW_FORMAT for tracking camera sensor \n");
+                params_.set("preview-format", "bayer-rggb");
+                params_.set("picture-format", "bayer-mipi-10gbrg");
+                params_.set("raw-size", "640x480");
+            }
+            break;
+        case CAM_FUNC_RIGHT_SENSOR:
+            if (config_.outputFormat == RAW_FORMAT) {
+                /* Do not turn on videostream for tracking camera in RAW format */
+                config_.testVideo = false;
+                printf("Setting output = RAW_FORMAT for tracking camera sensor \n");
+                params_.set("preview-format", "bayer-rggb");
+                params_.set("picture-format", "bayer-mipi-10gbrg");
+                params_.set("raw-size", "640x480");
+            }
+            break;
+        case CAM_FUNC_STEREO:
+            break;
+        case CAM_FUNC_HIRES:
+            
             if (config_.snapshotFormat == RAW_FORMAT) {
+
                 printf("raw picture format: %s\n",
                        "bayer-mipi-10bggr");
                 params_.set("picture-format",
                              "bayer-mipi-10bggr");
-				params_.setPictureFormat(FORMAT_RAW10);
-				params_.setPictureSize(picSize_);
+
+                params_.setPictureFormat(FORMAT_RAW10);
                 printf("raw picture size: %s\n", caps_.rawSize.c_str());
+                supportedSnapshotSizes = caps_.rawPicSizes;
             } else {
                 printf("setting picture size: %dx%d\n",
                         picSize_.width, picSize_.height);
-                params_.setPictureSize(picSize_);
-				params_.setPictureFormat(FORMAT_JPEG);
+                params_.setPictureFormat(FORMAT_JPEG);
+                supportedSnapshotSizes = caps_.picSizes;
             }
+
+
+            if (config_.picSize.width == 99999 && config_.picSize.height == 99999 ) {
+                if (supportedSnapshotSizes.size() == 0) {
+                    printf("Error: No snapshot resolution found for requested format \n");
+                    exit(1);
+                }
+                picSize_ = supportedSnapshotSizes[0];
+            } else {
+                for ( index = 0 ; index < supportedSnapshotSizes.size() ; index++) {
+                    if ( config_.picSize.width == supportedSnapshotSizes[index].width && config_.picSize.height == supportedSnapshotSizes[index].height )
+                    {
+                        picSize_ = supportedSnapshotSizes[index];
+                        break;
+                    }
+                }
+                if ( index >= supportedSnapshotSizes.size() ) {
+                    printf("Error: Snapshot resolution %d x %d not supported for requested format \n",config_.picSize.width,config_.picSize.height);
+                    exit(1);
+                }
+            }
+
+            params_.setPictureSize(picSize_);
+            printf("Setting snapshot size : %d x %d \n", picSize_.width, picSize_.height );
+
+            if (config_.snapshotFormat == JPEG_FORMAT) {
+                params_.setPictureThumbNailSize(picSize_);
+            }
+
             printf("%s:%d \n",__func__,__LINE__);
             for (size_t i = 0; i < caps_.focusModes.size(); i++) {
                    //printf("inside for loop:%d:%s \n",caps_.focusModes.size(),caps_.focusModes[i].c_str());
@@ -865,14 +923,15 @@ int CameraTest::setParameters()
                        //focusModeIdx=i;
                     }
             }
-
             printf("setting focus mode: idx = %d , str = %s\n",focusModeIdx,caps_.focusModes[focusModeIdx].c_str());
-                 
-			break;
-		default:
-			printf("invalid sensor function \n");
-			break;
-	}
+
+
+            break;
+        default:
+            printf("invalid sensor function \n");
+            break;
+    }
+
     printf("setting preview size: %dx%d\n", pSize_.width, pSize_.height);
     params_.setPreviewSize(pSize_);
 #if defined(_HAL3_CAMERA_)
@@ -886,16 +945,18 @@ int CameraTest::setParameters()
 
     /* Find index and set FPS  */
     int rc = setFPSindex(config_.fps, pFpsIdx, vFpsIdx);
-    if ( rc == -1)
-    {
+    if ( rc == -1){
         return rc;
     }
     printf("setting preview fps range: %d, %d ( idx = %d ) \n",
-    caps_.previewFpsRanges[pFpsIdx].min,
-    caps_.previewFpsRanges[pFpsIdx].max, pFpsIdx);
+        caps_.previewFpsRanges[pFpsIdx].min,
+        caps_.previewFpsRanges[pFpsIdx].max, pFpsIdx);
     params_.setPreviewFpsRange(caps_.previewFpsRanges[pFpsIdx]);
     printf("setting video fps: %d ( idx = %d )\n", caps_.videoFpsValues[vFpsIdx], vFpsIdx );
     params_.setVideoFPS(caps_.videoFpsValues[vFpsIdx]);
+
+    printf("setting antibanding: %s\n",config_.antibanding.c_str());
+    params_.setAntibanding(config_.antibanding.c_str());
 
     params_.setStatsLoggingMask(config_.statsLogMask);
 
@@ -987,7 +1048,6 @@ int CameraTest::run()
     printf("start preview\n");
     camera_->startPreview();
 
-#if 1
     /* Set parameters which are required after starting preview */
     switch(config_.func)
     {
@@ -999,10 +1059,10 @@ int CameraTest::run()
             }
             break;
         case CAM_FUNC_TOF:
-        {
-             //_TODO:
-        }
-        break;
+            {
+                 //_TODO:
+            }
+            break;
 
         case CAM_FUNC_RIGHT_SENSOR:
             {
@@ -1032,13 +1092,13 @@ int CameraTest::run()
                 printf("Setting Vertical Flip and Horizontal Mirror bit in sensor \n");
             }
             break;
-		case CAM_FUNC_HIRES:
+        case CAM_FUNC_HIRES:
             {
 //                params_.setManualExposure(config_.exposureValue);
 //                params_.setManualGain(config_.gainValue);
 //                printf("Setting exposure value =  %d , gain value = %d \n", config_.exposureValue, config_.gainValue );
-			}
-			break;
+            }
+            break;
         case CAM_FUNC_MAX:
         default:
             {
@@ -1054,11 +1114,6 @@ int CameraTest::run()
         exit(EXIT_FAILURE);
     }
 
-#endif 
-
-
-
-
     if (config_.testVideo  == true ) {
         /* starts video stream. At every video frame onVideoFrame( )  callback is invoked */
         printf("start recording\n");
@@ -1072,12 +1127,8 @@ int CameraTest::run()
            about the exposure */
         sleep(2);
         printf("taking picture\n");
-        if (config_.num_images == 0) {
-            rc = takePicture();
-        } else {
-            config_.testVideo  = false;
-            rc = takePicture(config_.num_images);
-        }
+        rc = takePicture(config_.num_images);
+
         if (rc) {
             printf("takePicture failed\n");
             exit(EXIT_FAILURE);
@@ -1101,7 +1152,7 @@ int CameraTest::run()
 
     printf("Average preview FPS = %.2f\n", pFpsAvg_);
     if( config_.testVideo  == true )
-		printf("Average video FPS = %.2f\n", vFpsAvg_);
+        printf("Average video FPS = %.2f\n", vFpsAvg_);
 
 del_camera:
     /* release camera device */
@@ -1126,12 +1177,14 @@ static int setDefaultConfig(TestConfig &cfg) {
     cfg.exposureValue = DEFAULT_EXPOSURE_VALUE;  /* Default exposure value */
     cfg.gainValue = DEFAULT_GAIN_VALUE;  /* Default gain value */
     cfg.fps = DEFAULT_CAMERA_FPS;
-    cfg.picSizeIdx = -1;
     cfg.logLevel = CAM_LOG_DEBUG;
     cfg.snapshotFormat = JPEG_FORMAT;
     cfg.statsLogMask = STATS_NO_LOG;
     cfg.focusModeStr = "continuous-video";
     cfg.storagePath = 0;
+    cfg.num_images = 1;
+    cfg.antibanding = "off";
+
     switch (cfg.func) {
     case CAM_FUNC_TRACKING:
         cfg.pSize   = VGASize;
@@ -1187,7 +1240,7 @@ static TestConfig parseCommandline(int argc, char* argv[])
     int c;
     int outputFormat;
 
-    while ((c = getopt(argc, argv, "hdt:io:e:g:p:v:n:s:f:r:V:j:S:u:P:")) != -1) {
+    while ((c = getopt(argc, argv, "hdt:io:e:g:p:v:s:f:r:V:j:S:u:P:b:A:")) != -1) {
         switch (c) {
         case 'f':
             {
@@ -1216,7 +1269,7 @@ static TestConfig parseCommandline(int argc, char* argv[])
     setDefaultConfig(cfg);
 
     optind = 1;
-    while ((c = getopt(argc, argv, "hdt:io:e:g:p:v:n:s:f:r:V:j:S:u:P:")) != -1) {
+    while ((c = getopt(argc, argv, "hdt:io:e:g:p:v:s:f:r:V:j:S:u:P:b:A:")) != -1) {
         switch (c) {
         case 't':
             cfg.runTime = atoi(optarg);
@@ -1270,19 +1323,16 @@ static TestConfig parseCommandline(int argc, char* argv[])
                 }
                 break;
             }
-        case 'n':
-            cfg.testSnapshot = true;
-            cfg.picSizeIdx = 0;
+        case 'b':
             cfg.num_images = atoi(optarg);
-            if (cfg.num_images != 0) {
-		cfg.picSizeIdx = -1;
-              cfg.testVideo = false;
-             }
             break;
        case 's':
             {
                 string str(optarg);
-                if (str == "4k") {
+                if (str == "MAX") {
+                    cfg.picSize.height = 99999;
+                    cfg.picSize.width  = 99999;
+                } else if (str == "4k") {
                     cfg.picSize = UHDSize;
                 } else if (str == "1080p") {
                     cfg.picSize = FHDSize;
@@ -1298,7 +1348,6 @@ static TestConfig parseCommandline(int argc, char* argv[])
                     cfg.picSize = stereoQVGASize;
                 }
                 cfg.testSnapshot = true;
-                cfg.picSizeIdx = -1;
                 break;
             }
         case 'd':
@@ -1350,17 +1399,18 @@ static TestConfig parseCommandline(int argc, char* argv[])
                 break;
             }
             break;
-		case 'j': {
-			string str(optarg);
-			if (str == "jpeg") {
-				cfg.snapshotFormat = JPEG_FORMAT;
-			} else if (str == "raw") {
-				cfg.snapshotFormat = RAW_FORMAT;
-			}else {
-				printf("invalid snapshot format \"%s\", using default\n",optarg);
-			}
-			break;
-		}
+        case 'j':
+            {
+                string str(optarg);
+                if (str == "jpeg") {
+                    cfg.snapshotFormat = JPEG_FORMAT;
+                } else if (str == "raw") {
+                        cfg.snapshotFormat = RAW_FORMAT;
+                }else {
+                        printf("invalid snapshot format \"%s\", using default\n",optarg);
+                }
+                break;
+            }
         case 'V':
             cfg.logLevel = (AppLoglevel)atoi(optarg);
             break;
@@ -1369,10 +1419,10 @@ static TestConfig parseCommandline(int argc, char* argv[])
             break;
         case 'f':
             break;
-	case 'u':
+        case 'u':
             cfg.focusModeStr = optarg;
-	    break;
-     case 'P':
+            break;
+        case 'P':
             cfg.storagePath = (int)atoi(optarg);
             switch (cfg.storagePath) {
                  case 0: /* Default Path */
@@ -1397,6 +1447,11 @@ static TestConfig parseCommandline(int argc, char* argv[])
                      break;
             }
             break;
+        case 'A':
+            {
+                cfg.antibanding = optarg;
+            }
+            break;
         case 'h':
         case '?':
             printUsageExit(0);
@@ -1404,10 +1459,11 @@ static TestConfig parseCommandline(int argc, char* argv[])
             abort();
         }
     }
-
+#ifndef _HAL3_CAMERA_
     if (cfg.snapshotFormat == RAW_FORMAT) {
         cfg.testVideo = false;
     }
+#endif 
     return cfg;
 }
 

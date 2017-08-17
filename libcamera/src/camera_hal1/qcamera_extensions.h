@@ -29,7 +29,7 @@
 
 namespace camera
 {
-
+const char KEY_QC_EXPOSURE_CTRL_INFO[] = "exposure-ctrl-info";
 const char KEY_QC_SUPPORTED_HFR_SIZES[] = "hfr-size-values";
 const char KEY_QC_PREVIEW_FRAME_RATE_MODE[] = "preview-frame-rate-mode";
 const char KEY_QC_SUPPORTED_PREVIEW_FRAME_RATE_MODES[] = "preview-frame-rate-modes";
@@ -93,6 +93,7 @@ const char KEY_QC_NO_DISPLAY_MODE[] = "no-display-mode";
 const char KEY_QC_RAW_PICUTRE_SIZE[] = "raw-size";
 const char KEY_QC_SUPPORTED_SKIN_TONE_ENHANCEMENT_MODES[] = "skinToneEnhancement-values";
 const char KEY_QC_SUPPORTED_LIVESNAPSHOT_SIZES[] = "supported-live-snapshot-sizes";
+const char KEY_QC_SENSOR_INFO[] = "sensor-info";
 const char KEY_QC_SCALED_PICTURE_SIZES[] = "scaled-picture-sizes";
 const char KEY_QC_HDR_NEED_1X[] = "hdr-need-1x";
 const char KEY_QC_PREVIEW_FLIP[] = "preview-flip";

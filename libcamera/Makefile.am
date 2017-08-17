@@ -16,7 +16,7 @@ if USE_QMMF
 
   libcamera_la_CXXFLAGS += -I$(SYSROOT)/usr/include/mm-core 
   libcamera_la_CXXFLAGS += "-D_HAL3_CAMERA_"
-  libcamera_la_CPPFLAGS = -I$(CAMERAHAL_CFLAGS) -Werror 
+  libcamera_la_CPPFLAGS = -I$(CAMERAHAL_CFLAGS) -Werror
   libcamera_la_LDFLAGS  = -lutils -lcutils -llog -lqmmf_recorder_client
   
   ## build camera-test ##
@@ -26,7 +26,7 @@ if USE_QMMF
 
   camera_test_CXXFLAGS = -I$(srcdir)/inc/
   camera_test_CXXFLAGS += "-D_HAL3_CAMERA_"
-  camera_test_CXXFLAGS += -Werror 
+  camera_test_CXXFLAGS += -Werror
 
   camera_test_LDFLAGS  = -lutils -lcutils -llog
   camera_test_LDADD = libcamera.la -lpthread
