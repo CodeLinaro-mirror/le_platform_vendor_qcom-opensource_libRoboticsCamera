@@ -617,6 +617,17 @@ Range CameraParams::getManualGainRange(ImageSize size, int fps){
 	return range;
 }
 
+int CameraParams::getExposureTime() const
+{
+    CAM_ERR("%s:%d getExposureTime is not implemented\n",__func__,__LINE__);
+    return 0;
+}
+
+void CameraParams::setExposureTime(const string& value)
+{
+    params_cast(priv_)->set(KEY_QC_EXPOSURE_TIME, value.c_str());
+}
+
 void CameraParams::setVerticalFlip(bool value)
 {
     params_cast(priv_)->set(KEY_QC_VERTICAL_FLIP, value);
