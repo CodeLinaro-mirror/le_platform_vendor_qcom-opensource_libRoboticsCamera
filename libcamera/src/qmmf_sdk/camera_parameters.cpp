@@ -1065,6 +1065,19 @@ void CameraParams::setManualExposure(int value)
 	return;
 }
 
+int CameraParams::getExposureTime() const
+{
+    CAM_ERR("%s:%d getExposureTime is not implemented\n",__func__,__LINE__);
+    return 0;
+}
+
+void CameraParams::setExposureTime(const string& value)
+{
+    CAM_DBG("%s:%d setExposureTime is not implemented\n",__func__,__LINE__);
+    return;
+}
+
+
 void CameraParams::setManualGain(int value)
 {
     static uint8_t aeMode;
