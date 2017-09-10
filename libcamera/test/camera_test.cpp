@@ -123,13 +123,15 @@
 #define DEFAULT_GAIN_VALUE  300      
 #define MIN_GAIN_VALUE 0
 #define MAX_GAIN_VALUE  1000
+#define DEFAULT_EXPOSURE_TIME_VALUE "0"
 #else
-#define DEFAULT_EXPOSURE_VALUE  250
+#define DEFAULT_EXPOSURE_VALUE 250
 #define MIN_EXPOSURE_VALUE 1
 #define MAX_EXPOSURE_VALUE 65535
 #define DEFAULT_GAIN_VALUE  300
 #define MIN_GAIN_VALUE 256
 #define MAX_GAIN_VALUE 2048
+#define DEFAULT_EXPOSURE_TIME_VALUE "0"
 #endif
 #define QCAMERA_DUMP_LOCATION "/data/misc/camera/dumps/"
 
@@ -158,6 +160,8 @@ struct CameraCaps
     vector<VideoFPS> videoFpsValues;
     vector<string> previewFormats;
     string rawSize;
+	Range64 exposureRange;
+	Range gainRange;
 };
 
 enum OutputFormatType{
@@ -196,6 +200,8 @@ struct TestConfig
     int runTime;
     int exposureValue;
     int gainValue;
+    string expTimeValue;
+    string isoValue;
     CamFunction func;
     OutputFormatType outputFormat;
     OutputFormatType snapshotFormat;
@@ -326,6 +332,8 @@ int CameraTest::initialize(int camId)
     caps_.videoFpsValues = params_.getSupportedVideoFps();
     caps_.previewFormats = params_.getSupportedPreviewFormats();
     caps_.rawSize = params_.get("raw-size");
+	caps_.exposureRange = params_.getManualExposureRange(config_.pSize, config_.fps);
+	caps_.gainRange = params_.getManualGainRange(config_.pSize, config_.fps);
     return 0;
 }
 
@@ -426,6 +434,9 @@ void CameraTest::onPreviewFrame(ICameraFrame* frame)
     pFpsAvg_ = ((pFpsAvg_ * pFrameCount_) + (1e9 / diff)) / (pFrameCount_ + 1);
     pFrameCount_++;
     pTimeStampPrev_  = frame->timeStamp;
+#if defined(_HAL3_CAMERA_)
+    static uint32_t printOnceCompletedflag=false;
+#endif
 
     if (pFrameCount_ > 0 && pFrameCount_ % 30 == 0) {
         char name[MAX_BUF_SIZE];
@@ -451,10 +462,20 @@ void CameraTest::onPreviewFrame(ICameraFrame* frame)
             dumpToFile(frame->data, frame->size, name, frame->timeStamp);
         }
 #if defined(_HAL3_CAMERA_)
+        if ( !printOnceCompletedflag ){
+                printf("%s:%d F_ts = %lld skew = %lld , Readout ts = %lld , duration = %lld\n",__func__,__LINE__,  \
+                                                                     frame->timeStamp,  \
+                                                                     params_.getFrameRollingShutterSkew(frame),  \
+                                                                     params_.getFrameReadoutTimestamp(frame),  \
+                                                                     params_.getFrameReadoutDuration(frame));
+                printOnceCompletedflag = true;
+        }
         //printf("Preview FPS = %.2f\n", pFpsAvg_);
-        printf("%s:%d F_ts = %lld exposure time = %lld gain = %d \n",__func__,__LINE__,frame->timeStamp, \
-                                                                     params_.getFrameExposureTime(frame), \
+        printf("%s:%d F_ts = %lld exposure time = %lld gain = %d\n",__func__,__LINE__,  \
+                                                                     frame->timeStamp,  \
+                                                                     params_.getFrameExposureTime(frame),  \
                                                                      params_.getFrameGainValue(frame));
+
 #endif
     }
 }
@@ -587,6 +608,10 @@ int CameraTest::printCapabilities()
     for (size_t i = 0; i < caps_.videoFpsValues.size(); i++) {
         printf("%d: %d\n", i, caps_.videoFpsValues[i]);
     }
+
+    printf("available manual exposure range: min = %lld , max = %lld \n", caps_.exposureRange.min, caps_.exposureRange.max);
+    printf("available manual gain range: min = %d , max = %d \n", caps_.gainRange.min, caps_.gainRange.max);
+
     return 0;
 }
 #define TOF_IRS_WIDTH 224
@@ -654,7 +679,18 @@ const char usageStr[] =
     "  -g <value>      set gain value (only for ov7251)\n"
     "                     min - 0\n"
     "                     max - 255\n"
-    "  -r < value>     set fps value      (Enter supported fps for requested resolution) \n"
+    "  -E <value>      set exposure time (unit ms) manual control\n"
+    "                     min - 1\n"
+    "                     max - 1000\n"
+    "  -I <value>      set iso value\n "
+    "                    - auto (default)\n"
+    "                    - ISO100 \n"
+    "                    - ISO200 \n"
+    "                    - ISO400 \n"
+    "                    - ISO800 \n"
+    "                    - ISO1600 \n"
+    "                    - ISO3200 \n"
+    "  -r <value>      set fps value      (Enter supported fps for requested resolution) \n"
     "                    -  30 (default)\n"
     "                    -  60 \n"
     "                    -  90 \n"
@@ -1027,7 +1063,6 @@ int CameraTest::run()
     printf("start preview\n");
     camera_->startPreview();
 
-#if 1
     /* Set parameters which are required after starting preview */
     switch(config_.func)
     {
@@ -1074,9 +1109,10 @@ int CameraTest::run()
             break;
         case CAM_FUNC_HIRES:
             {
-//                params_.setManualExposure(config_.exposureValue);
-//                params_.setManualGain(config_.gainValue);
-//                printf("Setting exposure value =  %d , gain value = %d \n", config_.exposureValue, config_.gainValue );
+                params_.setExposureTime(config_.expTimeValue);
+                params_.setISO(config_.isoValue);
+                printf("Setting exposure time value = %s , iso value = %s\n",
+                    config_.expTimeValue.c_str(), config_.isoValue.c_str());
             }
             break;
         case CAM_FUNC_MAX:
@@ -1093,11 +1129,6 @@ int CameraTest::run()
         printf("commit failed\n");
         exit(EXIT_FAILURE);
     }
-
-#endif 
-
-
-
 
     if (config_.testVideo  == true ) {
         /* starts video stream. At every video frame onVideoFrame( )  callback is invoked */
@@ -1161,6 +1192,8 @@ static int setDefaultConfig(TestConfig &cfg) {
     cfg.testSnapshot = false;
     cfg.exposureValue = DEFAULT_EXPOSURE_VALUE;  /* Default exposure value */
     cfg.gainValue = DEFAULT_GAIN_VALUE;  /* Default gain value */
+    cfg.expTimeValue = DEFAULT_EXPOSURE_TIME_VALUE;
+    cfg.isoValue = "auto";
     cfg.fps = DEFAULT_CAMERA_FPS;
     cfg.logLevel = CAM_LOG_DEBUG;
     cfg.snapshotFormat = JPEG_FORMAT;
@@ -1225,7 +1258,7 @@ static TestConfig parseCommandline(int argc, char* argv[])
     int c;
     int outputFormat;
 
-    while ((c = getopt(argc, argv, "hdt:io:e:g:p:v:s:f:r:V:j:S:u:P:b:A:")) != -1) {
+    while ((c = getopt(argc, argv, "hdt:io:e:g:p:v:s:f:r:V:j:S:u:P:b:A:E:I:")) != -1) {
         switch (c) {
         case 'f':
             {
@@ -1254,7 +1287,7 @@ static TestConfig parseCommandline(int argc, char* argv[])
     setDefaultConfig(cfg);
 
     optind = 1;
-    while ((c = getopt(argc, argv, "hdt:io:e:g:p:v:s:f:r:V:j:S:u:P:b:A:")) != -1) {
+    while ((c = getopt(argc, argv, "hdt:io:e:g:p:v:s:f:r:V:j:S:u:P:b:A:E:I:")) != -1) {
         switch (c) {
         case 't':
             cfg.runTime = atoi(optarg);
@@ -1353,6 +1386,22 @@ static TestConfig parseCommandline(int argc, char* argv[])
             if (cfg.gainValue < MIN_GAIN_VALUE || cfg.gainValue > MAX_GAIN_VALUE) {
                 printf("Invalid exposure value. Using default\n");
                 cfg.gainValue = DEFAULT_GAIN_VALUE;
+            }
+            break;
+        case 'E':
+            cfg.expTimeValue = optarg;
+            if (atoi(cfg.expTimeValue.c_str()) <= 0 || atoi(cfg.expTimeValue.c_str()) > 1000) {
+                printf("Invalid exposure time value. Using default\n");
+                cfg.expTimeValue = DEFAULT_EXPOSURE_TIME_VALUE;
+            }
+            break;
+        case 'I':
+            cfg.isoValue = optarg;
+            if (!( cfg.isoValue == "auto" || cfg.isoValue == "ISO100" || cfg.isoValue == "ISO200" ||
+                cfg.isoValue == "ISO400" || cfg.isoValue == "ISO800" || cfg.isoValue == "ISO1600" ||
+                cfg.isoValue == "ISO3200")) {
+                cfg.isoValue = "auto";
+                printf("Invalid ISO value. Using default auto mode\n");
             }
             break;
         case 'r':
@@ -1467,7 +1516,7 @@ int main(int argc, char* argv[])
         setlogmask(LOG_UPTO(LOG_ERR));
     }
     openlog(NULL, LOG_NDELAY, LOG_DAEMON);
- 
+
     CameraTest test(config);
     test.run();
 
