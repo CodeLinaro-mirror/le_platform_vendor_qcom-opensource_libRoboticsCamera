@@ -602,7 +602,18 @@ public:
      * @return Range : Min and Max values
      */
     Range getManualGainRange(ImageSize size, int fps);
-
+    /**
+     * get manual exposure time
+     *
+     * @param value
+     */
+    int getExposureTime() const;
+    /**
+     * set manual exposure time
+     *
+     * @param value
+     */
+    void setExposureTime(const std::string& value);
     /**
      * set vertical flip bit in sensor
      *
