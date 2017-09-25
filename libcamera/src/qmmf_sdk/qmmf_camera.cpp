@@ -1211,7 +1211,7 @@ QMMFTrack::QMMFTrack(){
 
     switch(track_id_){
       case CAMERA_QMMF_TRACK_PREVIEW:
-        track_params_.low_power_mode = false;
+        track_params_.low_power_mode = true;
         break;
       case CAMERA_QMMF_TRACK_VIDEO:
       case CAMERA_QMMF_TRACK_PICTURE:
