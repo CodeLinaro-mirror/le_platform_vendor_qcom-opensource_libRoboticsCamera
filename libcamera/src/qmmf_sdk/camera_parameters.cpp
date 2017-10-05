@@ -903,6 +903,8 @@ std::vector<Range> CameraParams::getSupportedPreviewFpsRanges() const
      }else{
 		 CAM_ERR("%s:%d ANDROID_CONTROL_AE_AVAILABLE_TARGET_FPS_RANGES does not exist",__func__,__LINE__);
 	 }
+    std::vector<Range> ranges2 = getHFRFpsRange();
+    ranges.insert( ranges.end(), ranges2.begin(), ranges2.end() );
 	 params_cast(priv_)->mutexUnlock();
     return ranges;
 }
@@ -929,27 +931,87 @@ Range CameraParams::getPreviewFpsRange() const
     return range;
 }
 
+std::vector<Range> CameraParams::getHFRFpsRange() const
+{
+    std::vector<Range> ranges;
+    uint32_t last_fps = 0;
+    uint32_t width_offset = 0;
+    uint32_t height_offset = 1;
+    uint32_t min_fps_offset = 2;
+    uint32_t max_fps_offset = 3;
+    uint32_t batch_size_offset = 4;
+    uint32_t hfr_size = 5;
+
+    bool hfr_supported_ = false;
+    camera_metadata_entry meta_entry =
+      params_cast(priv_)->static_default_meta_info.find(ANDROID_REQUEST_AVAILABLE_CAPABILITIES);
+    for (uint32_t i = 0; i < meta_entry.count; ++i) {
+    uint8_t caps = meta_entry.data.u8[i];
+    if (ANDROID_REQUEST_AVAILABLE_CAPABILITIES_CONSTRAINED_HIGH_SPEED_VIDEO ==
+        caps) {
+      hfr_supported_ = true;
+      break;
+    }
+    }
+    if (!hfr_supported_) {
+    return ranges;
+    }
+
+    meta_entry = params_cast(priv_)->static_default_meta_info.find(
+      ANDROID_CONTROL_AVAILABLE_HIGH_SPEED_VIDEO_CONFIGURATIONS);
+    for (uint32_t i = 0; i < meta_entry.count; i += hfr_size) {
+        uint32_t width = meta_entry.data.i32[i + width_offset];
+        uint32_t height = meta_entry.data.i32[i + height_offset];
+        uint32_t min_fps = meta_entry.data.i32[i + min_fps_offset];
+        uint32_t max_fps = meta_entry.data.i32[i + max_fps_offset];
+        uint32_t batch = meta_entry.data.i32[i + batch_size_offset];
+        if (min_fps == max_fps) { //Only constant framerates are supported
+            CAM_ERR("%d, %d, %d, w %d, h %d, b %d", min_fps, max_fps, meta_entry.count, width, height, batch);
+            if (last_fps != min_fps) {
+                ranges.push_back(Range(min_fps*1000, max_fps*1000, 1));
+                last_fps = min_fps;
+            }
+        }
+    }
+    return ranges;
+}
 void CameraParams::setPreviewFpsRange(const Range& value)
 {
+    bool success = false;
     camera_metadata_entry_t entry;
 	params_cast(priv_)->mutexLock();
 	if ((params_cast(priv_)->static_default_meta_info.exists(ANDROID_CONTROL_AE_AVAILABLE_TARGET_FPS_RANGES))){
 		entry = params_cast(priv_)->static_default_meta_info.find(ANDROID_CONTROL_AE_AVAILABLE_TARGET_FPS_RANGES);
-		CAM_DBG("%s:%d ANDROID_CONTROL_AE_AVAILABLE_TARGET_FPS_RANGES count = %d ",__func__,__LINE__,entry.count);
+		CAM_INFO("%s:%d ANDROID_CONTROL_AE_AVAILABLE_TARGET_FPS_RANGES count = %d ",__func__,__LINE__,entry.count);
 		size_t i;
 		for ( i = 0 ; i < entry.count; i += 2) {
-		  if (value.min == entry.data.i32[i] && value.max == entry.data.i32[i+1]){
-			  params_cast(priv_)->track_params_ptr[CAMERA_QMMF_TRACK_PREVIEW]->frame_rate = value.max;
-			  CAM_DBG("%s:%d Setting  fps range = %d %d ",__func__,__LINE__,entry.data.i32[i], entry.data.i32[i+1]);
+		    if (value.min/1000 == entry.data.i32[i] && value.max/1000 == entry.data.i32[i+1]){
+                params_cast(priv_)->track_params_ptr[CAMERA_QMMF_TRACK_PREVIEW]->frame_rate = value.max/1000;
+                CAM_INFO("%s:%d Setting  fps range = %d %d ",__func__,__LINE__,entry.data.i32[i], entry.data.i32[i+1]);
+                success = true;
 			  break;
 		  }
 		}
 		if (i >= entry.count) {
-			CAM_ERR("%s:%d Error: Invalid preview range provided ",__func__,__LINE__);
+			CAM_ERR("%s:%d Error: preview range not valid for regular fps",__func__,__LINE__);
 		}
 	} else {
 		CAM_ERR("%s:%d ANDROID_CONTROL_AE_AVAILABLE_TARGET_FPS_RANGES does not exist",__func__,__LINE__);
 	}
+    if (! success) {
+        std::vector<Range> ranges = getHFRFpsRange();
+        for (size_t i = 0; i < ranges.size(); i ++)
+        {
+            if ((ranges[i].min == value.min) && (ranges[i].max == value.max))
+            {
+                success = true;
+                params_cast(priv_)->track_params_ptr[CAMERA_QMMF_TRACK_PREVIEW]->frame_rate = value.max/1000;
+                CAM_INFO("%s:%d Setting  fps(HFR) range = %d %d ",__func__,__LINE__,value.max/1000, value.max/1000);
+                break;
+            }
+        }
+    }
+
 	params_cast(priv_)->mutexUnlock();
 	return;
 }
@@ -957,6 +1019,7 @@ void CameraParams::setPreviewFpsRange(const Range& value)
 std::vector<VideoFPS> CameraParams::getSupportedVideoFps() const
 {
 	camera_metadata_entry_t entry;
+	std::vector<Range> ranges;
 	
 	vector<VideoFPS> values;
 	values.push_back(VIDEO_FPS_1X);
@@ -965,27 +1028,43 @@ std::vector<VideoFPS> CameraParams::getSupportedVideoFps() const
 	int32_t currentPreviewFPS = params_cast(priv_)->track_params_ptr[CAMERA_QMMF_TRACK_PREVIEW]->frame_rate;
 	if ((params_cast(priv_)->static_default_meta_info.exists(ANDROID_CONTROL_AE_AVAILABLE_TARGET_FPS_RANGES))){
 		 entry = params_cast(priv_)->static_default_meta_info.find(ANDROID_CONTROL_AE_AVAILABLE_TARGET_FPS_RANGES);
-		 CAM_DBG("%s:%d ANDROID_CONTROL_AE_AVAILABLE_TARGET_FPS_RANGES count = %d ",__func__,__LINE__,entry.count);
+		 CAM_INFO("%s:%d ANDROID_CONTROL_AE_AVAILABLE_TARGET_FPS_RANGES count = %d ",__func__,__LINE__,entry.count);
 	     for (size_t i = 0 ; i < entry.count; i += 2) {
 			  if (entry.data.i32[i] == entry.data.i32[i+1]) {
 
-				  CAM_DBG("%s:%d Possible fps = %d ",__func__,__LINE__,entry.data.i32[i]);
-				  VideoFPS possibleVideoFPSXX = static_cast<VideoFPS>( entry.data.i32[i] / currentPreviewFPS);
+				  CAM_INFO("%s:%d Possible fps = %d ",__func__,__LINE__,entry.data.i32[i]);
+                  ranges.push_back(Range(entry.data.i32[i], entry.data.i32[i], 1));
+              }
+         }
+    }else
+	    CAM_ERR("%s:%d ANDROID_CONTROL_AE_AVAILABLE_TARGET_FPS_RANGES does not exist",__func__,__LINE__);
+
+    std::vector<Range> ranges2 = getHFRFpsRange();
+    for (size_t i = 0; i < ranges2.size(); i ++) {
+        ranges2[i].min = ranges2[i].min/1000;
+        ranges2[i].max = ranges2[i].max/1000;
+		CAM_INFO("%s:%d Possible fps = %d ",__func__,__LINE__, ranges2[i].max);
+    }
+    ranges.insert( ranges.end(), ranges2.begin(), ranges2.end());
+    for (size_t i = 0; i < ranges.size(); i ++) {
+          int fps = ranges[i].max;
+   	      CAM_INFO("%s:%d currentPreviewFPS %d, fps %d",__func__,__LINE__, currentPreviewFPS, fps);
+          if (fps < currentPreviewFPS) continue;
+    	  VideoFPS possibleVideoFPSXX = static_cast<VideoFPS>( fps / currentPreviewFPS);
 
 				  /* check if element exist */
-				  size_t i;
-				  for (i = 0 ; i < values.size() ; i++) {
+		  size_t j;
+		  for (j = 0 ; j < values.size() ; j++) {
 					  if (values[i] == possibleVideoFPSXX  ) {
 						  break;
 					  }
 				  }
-
-				  if ( i < values.size()) {
+		  if ( j < values.size()) {
 					  continue;
 				  }
 				  
 				  switch (possibleVideoFPSXX) {
-             		  CAM_DBG("%s:%d Add fps = %d ",__func__,__LINE__,entry.data.i32[i]);
+     		  CAM_INFO("%s:%d Add fps = %d ",__func__,__LINE__,entry.data.i32[i]);
 					  case VIDEO_FPS_1X:
 						  values.push_back(VIDEO_FPS_1X);
 						  break;
@@ -1005,10 +1084,6 @@ std::vector<VideoFPS> CameraParams::getSupportedVideoFps() const
 						break;
 				  }
 			  }
-		 }
-     }else{
-		 CAM_ERR("%s:%d ANDROID_CONTROL_AE_AVAILABLE_TARGET_FPS_RANGES does not exist",__func__,__LINE__);
-	 }
 
     params_cast(priv_)->mutexUnlock(); 
     return values;
@@ -1025,6 +1100,7 @@ VideoFPS CameraParams::getVideoFPS() const
 
 void CameraParams::setVideoFPS(VideoFPS value)
 {
+    CAM_INFO("setVideoFPS %d", value);
 	params_cast(priv_)->mutexLock();
 	params_cast(priv_)->video_FPS_XX = value;
 	params_cast(priv_)->mutexUnlock();
