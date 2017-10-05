@@ -701,7 +701,9 @@ public:
 	uint64_t getFrameReadoutDuration(ICameraFrame* frame);
 
 private:
-
+#if defined(_HAL3_CAMERA_)
+    std::vector<Range> getHFRFpsRange() const;
+#endif
     /**
      * private implementation and storage handle for parameters
      */

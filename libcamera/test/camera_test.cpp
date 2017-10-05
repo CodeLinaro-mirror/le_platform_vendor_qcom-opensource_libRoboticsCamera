@@ -200,7 +200,7 @@ private:
     int printCapabilities();
     int setParameters();
     int takePicture(uint32_t num_images = 1);
-    int setFPSindex(int fps, int &pFpsIdx, int &vFpsIdx);
+    int setFPSindex(TestConfig& cfg, int &pFpsIdx, int &vFpsIdx);
 };
 
 CameraTest::CameraTest() :
@@ -698,14 +698,19 @@ static inline void printUsageExit(int code)
  * @param vFpsIdx  : video fps index   (output)
  *
  *  */
-int CameraTest::setFPSindex(int fps, int &pFpsIdx, int &vFpsIdx)
+int CameraTest::setFPSindex(TestConfig & cfg, int &pFpsIdx, int &vFpsIdx)
 {
     int defaultPrevFPSIndex = -1;
     int defaultVideoFPSIndex = -1;
     size_t i;
     int rc = 0;
+    int preview_fps = cfg.fps;
+    if (cfg.testVideo == true) {
+        preview_fps = DEFAULT_CAMERA_FPS;
+    }
     for (i = 0; i < caps_.previewFpsRanges.size(); i++) {
-        if (  (caps_.previewFpsRanges[i].max)/1000 == fps )
+        printf("caps_.previewFpsRanges[i] %d, preview_fps %d\n", caps_.previewFpsRanges[i].max/1000, preview_fps);
+        if (  (caps_.previewFpsRanges[i].max)/1000 == preview_fps )
         {
             pFpsIdx = i;
             break;
@@ -728,7 +733,8 @@ int CameraTest::setFPSindex(int fps, int &pFpsIdx, int &vFpsIdx)
     }
 
     for (i = 0; i < caps_.videoFpsValues.size(); i++) {
-        if ( fps == 30 * caps_.videoFpsValues[i])
+        printf("caps_.videoFpsValues[i] %d, video fps %d\n", caps_.videoFpsValues[i], cfg.fps);
+        if ( cfg.fps == 30 * caps_.videoFpsValues[i])
         {
             vFpsIdx = i;
             break;
@@ -986,7 +992,7 @@ int CameraTest::setParameters()
 #endif
 
     /* Find index and set FPS  */
-    int rc = setFPSindex(config_.fps, pFpsIdx, vFpsIdx);
+    int rc = setFPSindex(config_, pFpsIdx, vFpsIdx);
     if ( rc == -1){
         return rc;
     }
@@ -1082,8 +1088,10 @@ int CameraTest::run()
 
 
     /* starts the preview stream. At every preview frame onPreviewFrame( ) callback is invoked */
-    printf("start preview\n");
-    camera_->startPreview();
+    if ((config_.fps <= DEFAULT_CAMERA_FPS) || (config_.testVideo == false)) {
+        printf("start preview\n");
+        camera_->startPreview();
+    }
 
     /* Set parameters which are required after starting preview */
     switch(config_.func)
