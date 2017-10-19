@@ -1240,6 +1240,8 @@ int QMMFTrack::init(qmmfCAMERA *qmmf_camera_ptr,  \
 	track_params_.camera_id = camera_id;
 	session_id_ = session_id;
 	track_id_ = track_id;
+    if (track_id_ != CAMERA_QMMF_TRACK_PREVIEW)
+        track_params_.low_power_mode = false;
 	*(track_params_ptr) = &track_params_;
 	if (track_params_ptr == NULL) {
 		CAM_ERR("%s:%d : Error ",__func__,__LINE__);
