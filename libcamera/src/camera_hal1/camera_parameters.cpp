@@ -101,7 +101,7 @@ static vector<string> parseParanthesis(const char *valueStr)
         }
         p++;
         /* find closing parenthesis */
-        while (*p != ')' && *p != '\0') {
+        while (*p != ')' && *p != '\0' && (idx < VALUE_SIZE_MAX - 1)) {
             buf[idx] = *p;
             idx++;
             p++;
