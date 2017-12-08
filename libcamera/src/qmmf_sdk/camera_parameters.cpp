@@ -1,4 +1,4 @@
-/* Copyright (c) 2015, The Linux Foundataion. All rights reserved.
+/* Copyright (c) 2015-2017 The Linux Foundataion. All rights reserved.
  *
  * Redistribution and use in source and binary forms, with or without
  * modification, are permitted provided that the following conditions are
@@ -58,7 +58,7 @@ inline static QMMFCameraParams* params_cast(void *priv)
 int CameraParams::writeObject(std::ostream& ps) const
 
 {
-	CAM_PRINT("%s API is not available for this target \n",__func__);
+	CAM_PRINT("%s API is deprecated for this target \n",__func__);
     return EXIT_FAILURE;
 }
 
@@ -243,13 +243,13 @@ int CameraParams::commit()
 string CameraParams::get(const string& key) const
 {
     string str;
-	CAM_PRINT("%s API is not available for this target \n",__func__);
+	CAM_PRINT("%s API is deprecated for this target \n",__func__);
     return str;
 }
 
 void CameraParams::set(const string& key, const string& value)
 {
-	CAM_PRINT("%s API is not available for this target \n",__func__);
+	//CAM_PRINT("%s API is deprecated for this target \n",__func__);
     return;
 }
 
@@ -301,18 +301,18 @@ std::map<std::string,camera_metadata_enum_android_control_awb_mode> camString2AW
 
 std::map<camera_metadata_enum_android_edge_mode,std::string> camEDGEModeEnum2StringMap =
 {
-    {ANDROID_EDGE_MODE_OFF, EDGE_OFF },
-    {ANDROID_EDGE_MODE_FAST, EDGE_FAST },
-    {ANDROID_EDGE_MODE_HIGH_QUALITY, EDGE_HIGH_QUALITY },
-    {ANDROID_EDGE_MODE_ZERO_SHUTTER_LAG, EDGE_ZERO_SHUTTER_LAG }
+    {ANDROID_EDGE_MODE_OFF, SHARPNESS_MODE_EDGE_OFF },
+    {ANDROID_EDGE_MODE_FAST, SHARPNESS_MODE_EDGE_FAST },
+    {ANDROID_EDGE_MODE_HIGH_QUALITY, SHARPNESS_MODE_EDGE_HIGH_QUALITY },
+    {ANDROID_EDGE_MODE_ZERO_SHUTTER_LAG, SHARPNESS_MODE_EDGE_ZERO_SHUTTER_LAG }
 };
 
 std::map<std::string,camera_metadata_enum_android_edge_mode> camString2EDGEModeEnumMap =
 {
-    {EDGE_OFF, ANDROID_EDGE_MODE_OFF },
-    {EDGE_FAST, ANDROID_EDGE_MODE_FAST },
-    {EDGE_HIGH_QUALITY, ANDROID_EDGE_MODE_HIGH_QUALITY },
-    {EDGE_ZERO_SHUTTER_LAG, ANDROID_EDGE_MODE_ZERO_SHUTTER_LAG }
+    {SHARPNESS_MODE_EDGE_OFF, ANDROID_EDGE_MODE_OFF },
+    {SHARPNESS_MODE_EDGE_FAST, ANDROID_EDGE_MODE_FAST },
+    {SHARPNESS_MODE_EDGE_HIGH_QUALITY, ANDROID_EDGE_MODE_HIGH_QUALITY },
+    {SHARPNESS_MODE_EDGE_ZERO_SHUTTER_LAG, ANDROID_EDGE_MODE_ZERO_SHUTTER_LAG }
 };
 
 std::map<camera_metadata_enum_android_tonemap_mode,std::string> camToneMapModeEnum2StringMap =
@@ -506,7 +506,7 @@ vector<string> CameraParams::getSupportedISO() const
 				CAM_DBG("%s:%d Get ISO mode : %d - %s   \n",__func__,__LINE__,iso_mode,it->second.c_str());
 				iso_modes.emplace_back(it->second);
 			}else{
-				CAM_PRINT("%s:%d Unknown ISO mode: %d \n",__func__,__LINE__,iso_mode);
+				CAM_ERR("%s:%d Unknown ISO mode: %d \n",__func__,__LINE__,iso_mode);
 			}
 	   }
 	 }else{
@@ -684,9 +684,9 @@ void CameraParams::setSharpness(int value)
 	CAM_DBG("%s:%s:%d Sharpness Mode: %d %d\n",TAG,__func__,__LINE__,edge_mode,ANDROID_EDGE_MODE_OFF);
 	params_cast(priv_)->mutexLock();
 		/* Can do some camera params initialization here */
-		if (edge_mode == ANDROID_EDGE_MODE_OFF) {
-		  params_cast(priv_)->static_default_meta_info.update(QCAMERA3_SHARPNESS_STRENGTH, &value, 1);
-		  CAM_ERR("%s:%s:%d Set Sharpness: %d \n",TAG,__func__,__LINE__,value);
+		if (edge_mode != ANDROID_EDGE_MODE_OFF) {
+		  params_cast(priv_)->static_session_meta_info.update(QCAMERA3_SHARPNESS_STRENGTH, &value, 1);
+		  CAM_INFO("%s:%s:%d Set Sharpness: %d \n",TAG,__func__,__LINE__,value);
 		  params_cast(priv_)->static_session_meta_info_updated_flag = true;
 		}else{
 		CAM_ERR("%s:%d Failed to set sharpness_strength, turn Off ANDROID_EDGE_MODE_OFF\n",__func__,__LINE__);
@@ -698,20 +698,20 @@ void CameraParams::setSharpness(int value)
 Range CameraParams::getSupportedBrightness() const
 {
     Range range;
-	CAM_PRINT("%s API is not available for this target \n",__func__);
+	CAM_PRINT("%s API is deprecated for this target \n",__func__);
     return range;
 }
 
 int CameraParams::getBrightness() const
 {
-	CAM_PRINT("%s API is not available for this target \n",__func__);
+	CAM_PRINT("%s API is deprecated for this target \n",__func__);
     return EXIT_FAILURE;
 
 }
 
 void CameraParams::setBrightness(int value)
 {
-	CAM_PRINT("%s API is not available for this target \n",__func__);
+	CAM_PRINT("%s API is deprecated for this target \n",__func__);
 	return;
 }
 
@@ -725,8 +725,8 @@ vector<string> CameraParams::getSupportedToneMapMode() const
 	   entry = params_cast(priv_)->static_default_meta_info.find(ANDROID_TONEMAP_AVAILABLE_TONE_MAP_MODES);
 	   for (uint32_t i = 0 ; i < entry.count; i++) {
 		 auto it = camToneMapModeEnum2StringMap.find(static_cast<camera_metadata_enum_android_tonemap_mode>(entry.data.u8[i]));
-				 if (it!=camToneMapModeEnum2StringMap.end()) {
-					CAM_ERR("%s:%d ToneMap mode %d currently supported.",__func__,__LINE__,entry.data.u8[i]);
+		if (it!=camToneMapModeEnum2StringMap.end()) {
+			 CAM_ERR("%s:%d ToneMap mode %d currently supported.",__func__,__LINE__,entry.data.u8[i]);
 			 tonemap_modes.emplace_back(it->second);
 		 }else{
 			 CAM_ERR("%s:%d ToneMap mode %d currently not supported.",__func__,__LINE__,entry.data.u8[i]);
@@ -784,79 +784,85 @@ void CameraParams::setToneMapMode(const string& value)
 Range CameraParams::getSupportedContrast() const
 {
     Range range;
-	CAM_PRINT("%s API is not available for this target \n",__func__);
+	CAM_PRINT("%s API is deprecated for this target \n",__func__);
     return range;
 }
 int CameraParams::getContrast() const
 {
-	CAM_PRINT("%s API is not available for this target \n",__func__);
+	CAM_PRINT("%s API is deprecated for this target \n",__func__);
 	return EXIT_FAILURE;
 }
 
 void CameraParams::setContrast(int value)
 {
-	CAM_PRINT("%s API is not available for this target \n",__func__);
+	CAM_PRINT("%s API is deprecated for this target \n",__func__);
 }
+
 Tonemap_RBG CameraParams::getContrastTone() const
 {
 	params_cast(priv_)->mutexLock();
 	Tonemap_RBG tonemapCurves;
+    memset(&tonemapCurves,0,sizeof(Tonemap_RBG));
 
 	if(params_cast(priv_)->static_session_meta_info.exists(ANDROID_TONEMAP_CURVE_BLUE) &&
 		params_cast(priv_)->static_session_meta_info.exists(ANDROID_TONEMAP_CURVE_RED) &&
-		params_cast(priv_)->static_session_meta_info.exists(ANDROID_TONEMAP_CURVE_GREEN)) {
+		params_cast(priv_)->static_session_meta_info.exists(ANDROID_TONEMAP_CURVE_GREEN))
+	{
+
 		CAM_ERR("%s:%d In ANDROID_TONEMAP_CURVE_GREEN\n",__func__,__LINE__);
-	tonemapCurves.tonemap_points_cnt = (params_cast(priv_)->static_session_meta_info.find(ANDROID_TONEMAP_CURVE_GREEN).count)/2;
-	CAM_ERR("%s:%d tonemap_points_cnt %d \n",__func__,__LINE__,tonemapCurves.tonemap_points_cnt);
+		tonemapCurves.tonemap_points_cnt = (params_cast(priv_)->static_session_meta_info.find(ANDROID_TONEMAP_CURVE_GREEN).count)/2;
+		CAM_ERR("%s:%d tonemap_points_cnt %d \n",__func__,__LINE__,tonemapCurves.tonemap_points_cnt);
+
 		if (tonemapCurves.tonemap_points_cnt > CAM_MAX_TONEMAP_CURVE_SIZE) {
-			CAM_ERR("%s:%d Fatal:tonemap_points_cnt %d exceeds max value of %d",
+
+			CAM_ERR("%s:%d iWARN:tonemap_points_cnt %d exceeds max value of %d",
 							__func__,__LINE__,
 							tonemapCurves.tonemap_points_cnt,
 							CAM_MAX_TONEMAP_CURVE_SIZE);
 			tonemapCurves.tonemap_points_cnt = CAM_MAX_TONEMAP_CURVE_SIZE;
+		}
 
-        /* ch0 = G */
-        size_t point = 0;
-        cam_tonemap_curve_t tonemapCurveGreen;
-        for (size_t i = 0; i < tonemapCurves.tonemap_points_cnt; i++) {
-            for (size_t j = 0; j < 2; j++) {
-               tonemapCurveGreen.tonemap_points[i][j] =
-                  params_cast(priv_)->static_session_meta_info.find(ANDROID_TONEMAP_CURVE_GREEN).data.f[point];
-               point++;
-            }
-        }
-        tonemapCurves.curves[0] = tonemapCurveGreen;
-
-        /* ch 1 = B */
-        point = 0;
-        cam_tonemap_curve_t tonemapCurveBlue;
-        for (size_t i = 0; i < tonemapCurves.tonemap_points_cnt; i++) {
-            for (size_t j = 0; j < 2; j++) {
-               tonemapCurveBlue.tonemap_points[i][j] =
-                  params_cast(priv_)->static_session_meta_info.find(ANDROID_TONEMAP_CURVE_BLUE).data.f[point];
-               point++;
-            }
-        }
-        tonemapCurves.curves[1] = tonemapCurveBlue;
-
-        /* ch 2 = R */
-        point = 0;
-        cam_tonemap_curve_t tonemapCurveRed;
-        for (size_t i = 0; i < tonemapCurves.tonemap_points_cnt; i++) {
-            for (size_t j = 0; j < 2; j++) {
-               tonemapCurveRed.tonemap_points[i][j] =
-                  params_cast(priv_)->static_session_meta_info.find(ANDROID_TONEMAP_CURVE_RED).data.f[point];
-               point++;
-            }
-        }
-        tonemapCurves.curves[2] = tonemapCurveRed;
+		/* ch0 = G */
+		size_t point = 0;
+		cam_tonemap_curve_t tonemapCurveGreen;
+		for (size_t i = 0; i < tonemapCurves.tonemap_points_cnt; i++) {
+			for (size_t j = 0; j < 2; j++) {
+			   tonemapCurveGreen.tonemap_points[i][j] =
+				  params_cast(priv_)->static_session_meta_info.find(ANDROID_TONEMAP_CURVE_GREEN).data.f[point];
+			   point++;
 			}
+		}
+		tonemapCurves.curves[0] = tonemapCurveGreen;
+
+		/* ch 1 = B */
+		point = 0;
+		cam_tonemap_curve_t tonemapCurveBlue;
+		for (size_t i = 0; i < tonemapCurves.tonemap_points_cnt; i++) {
+			for (size_t j = 0; j < 2; j++) {
+			   tonemapCurveBlue.tonemap_points[i][j] =
+				  params_cast(priv_)->static_session_meta_info.find(ANDROID_TONEMAP_CURVE_BLUE).data.f[point];
+			   point++;
+			}
+		}
+		tonemapCurves.curves[1] = tonemapCurveBlue;
+
+		/* ch 2 = R */
+		point = 0;
+		cam_tonemap_curve_t tonemapCurveRed;
+		for (size_t i = 0; i < tonemapCurves.tonemap_points_cnt; i++) {
+			for (size_t j = 0; j < 2; j++) {
+			   tonemapCurveRed.tonemap_points[i][j] =
+				  params_cast(priv_)->static_session_meta_info.find(ANDROID_TONEMAP_CURVE_RED).data.f[point];
+			   point++;
+			}
+		}
+		tonemapCurves.curves[2] = tonemapCurveRed;
 	} else {
-		CAM_ERR("%s:%d Not in ANDROID_TONEMAP_MODE_CONTRAST_CURVE\n",__func__,__LINE__);
-	}
+		CAM_ERR("%s:%d WARN: No previous ANDROID_TONEMAP_MODE_CONTRAST_CURVE settings \n",__func__,__LINE__);
+    }
+
 	params_cast(priv_)->mutexUnlock();
 	return tonemapCurves;
-	//return 1;
 }
 
 void CameraParams::setContrastTone(Tonemap_RBG& tonemap)
@@ -864,11 +870,15 @@ void CameraParams::setContrastTone(Tonemap_RBG& tonemap)
 	params_cast(priv_)->mutexLock();
 
 	if (tonemap.tonemap_points_cnt > CAM_MAX_TONEMAP_CURVE_SIZE) {
-			CAM_ERR("%s:%d Fatal:tonemap_points_cnt %d exceeds max value of %d",
-							__func__,__LINE__,
-							tonemap.tonemap_points_cnt,
-							CAM_MAX_TONEMAP_CURVE_SIZE);
-            tonemap.tonemap_points_cnt = CAM_MAX_TONEMAP_CURVE_SIZE;
+		CAM_ERR("%s:%d Error: tonemap_points_cnt %d exceeds max value of %d \n",
+						__func__,__LINE__,
+						tonemap.tonemap_points_cnt,
+						CAM_MAX_TONEMAP_CURVE_SIZE);
+		tonemap.tonemap_points_cnt = CAM_MAX_TONEMAP_CURVE_SIZE;
+	}else if (tonemap.tonemap_points_cnt < 2 ) {
+		CAM_ERR("%s:%d Error: tonemap_points_cnt %d < 2 ( min) \n",
+				  __func__,__LINE__,
+				  tonemap.tonemap_points_cnt);
 	}else{
 			params_cast(priv_)->static_session_meta_info.update(ANDROID_TONEMAP_CURVE_GREEN,
                         &tonemap.curves[0].tonemap_points[0][0],
@@ -1110,7 +1120,7 @@ void CameraParams::setVideoFPS(VideoFPS value)
 string CameraParams::toString() const
 {
     string tempReturn;
-	CAM_PRINT("%s API is not available for this target \n",__func__);
+	CAM_PRINT("%s API is deprecated for this target \n",__func__);
     return tempReturn;
 }
 
@@ -1298,23 +1308,23 @@ Range CameraParams::getManualGainRange(ImageSize size, int fps){
 
 void CameraParams::setVerticalFlip(bool value)
 {
-	CAM_PRINT("%s API is not available for this target \n",__func__);
+	CAM_PRINT("%s API is deprecated for this target \n",__func__);
 }
 
 void CameraParams::setHorizontalMirror(bool value)
 {
-	CAM_PRINT("%s API is not available for this target \n",__func__);
+	CAM_PRINT("%s API is deprecated for this target \n",__func__);
 }
 
 void CameraParams::setAntibanding(const string& value)
 {
-    CAM_PRINT("%s API is deprecated for this target \n",__func__);
+    CAM_PRINT("%s API is not available for this target \n",__func__);
     return;
 }
 
 void CameraParams::setStatsLoggingMask(int value)
 {
-	CAM_PRINT("%s API is not available for this target \n",__func__);
+	CAM_PRINT("%s API is deprecated for this target \n",__func__);
 }
 
 uint64_t CameraParams::getFrameExposureTime(ICameraFrame* frame)
