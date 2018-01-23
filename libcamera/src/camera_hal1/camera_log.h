@@ -1,4 +1,4 @@
-/* Copyright (c) 2015, 2017, The Linux Foundation. All rights reserved.
+/* Copyright (c) 2015, 2018, The Linux Foundation. All rights reserved.
  *
  * Redistribution and use in source and binary forms, with or without
  * modification, are permitted provided that the following conditions are
@@ -34,19 +34,37 @@
     #undef LOG_NIDEBUG
     #undef LOG_TAG
     #define LOG_NIDEBUG 0
-    #define LOG_TAG "camera-test"
+    #define LOG_TAG "LIBCAM"
     #include <utils/Log.h>
 
+enum LIB_CAMERA_LOG_SETTING
+{
+    LIB_CAMERA_LOG_SILENT = 0,
+    LIB_CAMERA_LOG_ERROR = 1,
+    LIB_CAMERA_LOG_INFO = 2,
+    LIB_CAMERA_LOG_DEBUG = 3
+};
+
+extern int gLibCameraLogLevel;
+
 #define CAM_ERR(fmt, args...) do { \
-    printf(fmt, ##args); \
+    if (gLibCameraLogLevel >= LIB_CAMERA_LOG_ERROR ) { \
+        printf(fmt, ##args); \
+        printf("\n"); \
+        ALOGE(fmt, ##args); \
+} \
 } while (0)
 
 #define CAM_DBG(fmt, args...) do { \
+    if (gLibCameraLogLevel >= LIB_CAMERA_LOG_DEBUG ) { \
     ALOGE(fmt, ##args); \
+    } \
 } while (0)
 
 #define CAM_INFO(fmt, args...) do { \
+    if (gLibCameraLogLevel >= LIB_CAMERA_LOG_INFO ) { \
     ALOGE(fmt, ##args); \
+    } \
 } while (0)
 
 #define CAM_PRINT(fmt, args...) do { \

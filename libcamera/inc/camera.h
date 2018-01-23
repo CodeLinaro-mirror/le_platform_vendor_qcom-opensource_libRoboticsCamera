@@ -360,6 +360,13 @@ public:
     virtual void stopPreview() = 0;
 
     /**
+     * Whether preview is running
+     * 
+     * @return int  1: Yes, 0: No
+     */
+    virtual int isPreviewRunning() = 0;
+
+    /**
      * Start video recording stream
      *
      * @return int : 0 on success
@@ -370,6 +377,14 @@ public:
      * Stop video recording
      */
     virtual void stopRecording() = 0;
+
+    
+    /**
+     * Whether recording is running
+     * 
+     * @return int  1: Yes, 0: No
+     */
+    virtual int isRecordingRunning() = 0;
 
     /**
      * @brief Take a picture

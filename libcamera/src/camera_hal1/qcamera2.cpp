@@ -41,6 +41,7 @@
 #include "camera.h"
 #include "camera_memory.h"
 #include "qcamera2.h"
+#include "camera_publisher.h"
 
 using namespace std;
 
@@ -426,7 +427,9 @@ int QCamera2::setParameters(const ICameraParameters& params)
 
     params.writeObject(os);
 
-    return dev_->ops->set_parameters(dev_, buffer.str().c_str());
+    int rc =  dev_->ops->set_parameters(dev_, buffer.str().c_str());
+    ICameraPublisher::informParameterChange((uint32_t)id_);
+    return rc;
 }
 
 int QCamera2::getParameters(uint8_t* buf, uint32_t bufSize, int* bufSizeRequired)
@@ -539,6 +542,7 @@ void QCamera2::stopPreview()
     if (isPreviewRunning_ == true && isVideoRunning_ == false) {
         dev_->ops->stop_preview(dev_);
         isPreviewRunning_ = false;
+        ICameraPublisher::releaseAllFrames(id_, CAMERA_PUBLISHER_PREVIEW_FRAME);
     }
     pthread_mutex_unlock(&streamMutex[msg_to_stream(CAMERA_MSG_PREVIEW_FRAME)]);
 }
@@ -570,10 +574,12 @@ void QCamera2::stopRecording()
     pthread_mutex_lock(&streamMutex[msg_to_stream(CAMERA_MSG_VIDEO_FRAME)]);
     dev_->ops->disable_msg_type(dev_, CAMERA_MSG_VIDEO_FRAME);
     dev_->ops->stop_recording(dev_);
+    ICameraPublisher::releaseAllFrames(id_, CAMERA_PUBLISHER_VIDEO_FRAME);
     isVideoRunning_ = false;
     /* stop preview if it is not requested */
     if (isPreviewRequested_ == false && isPreviewRunning_ == true) {
         dev_->ops->stop_preview(dev_);
+        ICameraPublisher::releaseAllFrames(id_, CAMERA_PUBLISHER_PREVIEW_FRAME);
     }
     pthread_mutex_unlock(&streamMutex[msg_to_stream(CAMERA_MSG_VIDEO_FRAME)]);
 }
@@ -604,6 +610,18 @@ int ICameraDevice::createInstance(int index, ICameraDevice** device)
     g_openCameras.push_back(index);
     pthread_mutex_unlock(&halMutex);
     *device = static_cast<ICameraDevice*>(me);
+
+    // also create its frame publisher
+    ICameraPublisher * ptrPublisher;
+    if (ICameraPublisher::createInstance((uint32_t)index, *device, ptrPublisher))
+    {
+        // add listener is called inside createInstance
+        CAM_INFO("%s: camera_id %d Add frame publisher %p as a listener", __func__, index, ptrPublisher);
+    }
+    else
+    {
+        CAM_ERR("%s:camera_id %d failed to to add frame publisher ", __func__, index);
+    }
     return 0;
 bail:
     delete me;
@@ -621,6 +639,11 @@ void ICameraDevice::deleteInstance(ICameraDevice** device)
     pthread_mutex_lock(&halMutex);
     for (size_t i=0; i < g_openCameras.size(); i++) {
         if (g_openCameras[i] == me->getID()) {
+
+            // also get rid of its publisher
+            CAM_INFO("%s: camera_id %d delete frame publisher", __func__, g_openCameras[i] );
+            ICameraPublisher::deleteInstance((uint32_t)g_openCameras[i] );
+
             g_openCameras.erase(g_openCameras.begin() + i);
             break;
         }

@@ -1,4 +1,4 @@
-/* Copyright (c) 2015, The Linux Foundataion. All rights reserved.
+/* Copyright (c) 2015, The Linux Foundation. All rights reserved.
  *
  * Redistribution and use in source and binary forms, with or without
  * modification, are permitted provided that the following conditions are
@@ -305,9 +305,17 @@ public:
 
     virtual int startPreview();
     virtual void stopPreview();
+    virtual int isPreviewRunning() 
+    {
+        return isPreviewRunning_? 1:0;
+    }
 
     virtual int startRecording();
     virtual void stopRecording();
+    virtual int isRecordingRunning() 
+    {
+        return isVideoRunning_? 1:0;
+    }
 
     virtual void cancelPicture() {}
     virtual void sendFaceDetectCommand(bool turn_on) {};
