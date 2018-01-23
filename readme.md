@@ -13,13 +13,57 @@ Currently libcamera library provides APIs abstracting two different frameworks
 
 The core framework and API remain the same on these platforms with slight differences in functionality provided due by underlying framework differences. There are also some improvisation in APIs. This document should help in migration to different platform.
 
-# Call Flow Sequence diagram
 
-![alt text](documentation/libcamera/camera-sequence-diagram.jpg)
+
 
 Application notes
 ==================
 
+## APIs overview  
+
+There are two set of APIs. The first set is for one application to be the master of the camera.  The second set is for other applications to access
+the camera frame streams that were brought up by another master application.  
+
+### APIs for the master application
+The APIs are listed in header file ```libcamera/inc/camera.h```, mainly the following three interfaces:  
+- camera::ICameraDevice  to open/close a camera to start/stop preview/video streams, and to take a snapshot.  
+- camera::ICameraParameters  to configure the camera.  
+- camera::ICameraListener and camera::ICameraFrame to access the camera frame content.  
+ 
+#### Call Flow Sequence diagram  
+![alt text](documentation/libcamera/camera-sequence-diagram.jpg)  
+
+#### Sample Code and Test Application  
+- ```libcamera/test/camera-test.cpp```  
+
+### APIs for the camera subscriber applications
+Once the camera master application starts the camera streams, other applications running in different processses may access the frame contenct
+(readonly).  
+
+The APIs are listed in header file ```libcamera/inc/camera_subscriber.h``` and ```libcamera/inc/camera_subscriber_meta_data.h```  
+- camera::ICameraSubscriber to subscribed to the frames published by the master application  
+- camera::ICameraSubsriberListener and ICameraSubsriberFrame to access the camera frame content.  The content includes frame bits and meta data.
+- camera::tFrameMetaData defines the meta data that the subscribe application can access  
+
+#### Call Flow Sequence diagram  
+![alt text](documentation/libcamera/camera-subscriber-sequence-diagram.jpg)   
+
+#### Sample Code and Test Application  
+- ```libcamera/test/camera-subscriber-test.cpp```   
+
+
+## Library configuration via system property setting ( for ```APQ8096``` and ```APQ8009```)
+Using ```setprop/getprop``` can configure the library behavior.   
+- libcam.enable.publish  0: disable the frame pulishing/subscribing to other applications. 1 (default): enable  
+- libcam.enable.publish.dump 1: dump the published frame meta data. 0(default): do not dump  
+- libcam.publish.buffer.policy max(default):  the publisher caches frames as long as the buffer is not full.  min: the publisher returns frame ASAP  
+- libcam.publish.buffer.max  default is 3 frames  
+- libcam.debug.level  silent, error, info(default), debug  
+- libcam.dump.dir  where to put dump files. default: ```/data/misc/camera/dumps```  
+
+example: ```setprop libcam.enable.publish.dump 1``` ```getprop libcam.enable.publish.dump ```   
+ 
+ 
 ## Notes for porting applications from ```APQ8074``` to ```APQ8096```
 - New set of API for getting per frames information such exposure time, gain, readout time, readout timestamp are added.
 - On HAL1, the timestamp in frames reported in  preview and video callback  was at start of readout. In HAL3 implementation timestamp reported is start of exposure of first line of the frame.

@@ -1,4 +1,4 @@
-/* Copyright (c) 2015-2017 The Linux Foundataion. All rights reserved.
+/* Copyright (c) 2015-2018 The Linux Foundation. All rights reserved.
  *
  * Redistribution and use in source and binary forms, with or without
  * modification, are permitted provided that the following conditions are
@@ -30,31 +30,44 @@
 #ifndef __CAMERA_LOG_H__
 #define __CAMERA_LOG_H__
 
+#undef TAG
 #define TAG "LIBCAM"
 #include <stdio.h>
 #include <android/log.h>
 
+enum LIB_CAMERA_LOG_SETTING
+{
+    LIB_CAMERA_LOG_SILENT = 0,
+    LIB_CAMERA_LOG_ERROR = 1,
+    LIB_CAMERA_LOG_INFO = 2,
+    LIB_CAMERA_LOG_DEBUG = 3
+};
+
+extern int gLibCameraLogLevel;
+
 #define CAM_ERR(fmt, args...) do { \
+  if (gLibCameraLogLevel >= LIB_CAMERA_LOG_ERROR ) { \
   __android_log_print(ANDROID_LOG_ERROR,TAG,fmt, ##args); \
+} \
 } while (0)
 
 #define CAM_INFO(fmt, args...) do { \
+   if (gLibCameraLogLevel >= LIB_CAMERA_LOG_INFO ) { \
    __android_log_print(ANDROID_LOG_INFO,TAG, fmt, ##args);  \
+   } \
 } while (0)
 
 
-#if 1
 #define CAM_DBG(fmt, args...) do { \
-} while (0)
-#else
-#define CAM_DBG(fmt, args...) do { \
+    if (gLibCameraLogLevel >= LIB_CAMERA_LOG_DEBUG ) { \
 	__android_log_print(ANDROID_LOG_DEBUG,TAG, fmt, ##args); \
+    } \
 } while (0)
-#endif 
+
 
 #define CAM_PRINT(fmt, args...) do { \
   printf(fmt "\n", ##args); \
-  __android_log_print(ANDROID_LOG_ERROR,TAG,fmt, ##args); \
+  __android_log_print(ANDROID_LOG_INFO,TAG,fmt, ##args); \
 } while (0)
 
 #define LIBCAM_LOG_LEVEL_KPI
