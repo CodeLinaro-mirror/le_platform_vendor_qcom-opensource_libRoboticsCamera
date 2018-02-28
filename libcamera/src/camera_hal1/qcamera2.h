@@ -118,8 +118,17 @@ public:
     virtual int startPreview();
     virtual void stopPreview();
 
+    virtual int isPreviewRunning()
+    {
+        return isPreviewRunning_?1:0;
+    }
+
     virtual int startRecording();
     virtual void stopRecording();
+    virtual int isRecordingRunning()
+    {
+        return isVideoRunning_?1:0;
+    }
 
 
     virtual void cancelPicture() { dev_->ops->cancel_picture(dev_); }

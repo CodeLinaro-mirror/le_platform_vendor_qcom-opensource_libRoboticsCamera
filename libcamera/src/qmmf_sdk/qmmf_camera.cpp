@@ -1,4 +1,4 @@
-/* Copyright (c) 2015-2017 The Linux Foundataion. All rights reserved.
+/* Copyright (c) 2015-2018 The Linux Foundation. All rights reserved.
  *
  * Redistribution and use in source and binary forms, with or without
  * modification, are permitted provided that the following conditions are
@@ -47,6 +47,7 @@
 #include "camera_log.h"
 #include "camera.h"
 #include "qmmf_camera.h"
+#include "camera_publisher.h"
 
 //#define CAM_DEBUG_ENABLE
 #ifdef CAM_DEBUG_ENABLE
@@ -176,7 +177,7 @@ std::mutex qmmfCameraFrame::refs_map_mutex_;
 
 qmmfCameraFrame::~qmmfCameraFrame()
 {
-	status_t ret;
+	status_t ret = NO_ERROR;
 
 	// Return buffer back to recorder service.
 	if (type_ == CAMERA_QMMF_TRACK_PREVIEW || type_ == CAMERA_QMMF_TRACK_VIDEO) {
@@ -274,7 +275,7 @@ status_t releaseAllFrames(){
 void qmmfCameraFrame::qmmf_camera_kpi_atrace(uint32_t camera_id,qmmfCameraFrame *frame) {
 
     char log_buffer[150];
-    uint32_t frame_number;
+    uint32_t frame_number = 0;
 
     switch (frame->track_id_) {
       case CAMERA_QMMF_TRACK_PREVIEW:
@@ -546,6 +547,7 @@ int qmmfCAMERA::setParameters(const ICameraParameters& params)
         ret = EXIT_FAILURE;
     }else{
         CAM_DBG("%s:%s:%d Success \n",TAG,__func__,__LINE__);
+        ICameraPublisher::informParameterChange(camera_id_);
     }
 
 bail:
@@ -722,6 +724,19 @@ int ICameraDevice::createInstance(int index, ICameraDevice** device)
     g_openCameras.push_back(index);
     pthread_mutex_unlock(&halMutex);
     *device = static_cast<ICameraDevice*>(me);
+
+    // also create its frame publisher
+    ICameraPublisher * ptrPublisher;
+    if (ICameraPublisher::createInstance((uint32_t)index, *device, ptrPublisher))
+    {
+        // add listener is called inside createInstance
+        CAM_INFO("%s:%s: camera_id %d Add frame publisher %p as a listener", TAG, __func__, index, ptrPublisher);
+    }
+    else
+    {
+        CAM_ERR("%s %s:camera_id %d failed to to add frame publisher ", TAG, __func__, index);
+    }
+    
 	CAM_INFO("%s:%s: Exit", TAG, __func__);
     return 0;
 bail:
@@ -742,6 +757,11 @@ void ICameraDevice::deleteInstance(ICameraDevice** device)
     pthread_mutex_lock(&halMutex);
     for (size_t i=0; i < g_openCameras.size(); i++) {
         if (g_openCameras[i] == me->getID()) {
+
+            // also get rid of its publisher
+            CAM_INFO("%s:%s: camera_id %d delete frame publisher", TAG, __func__, g_openCameras[i] );
+            ICameraPublisher::deleteInstance((uint32_t)g_openCameras[i] );
+
             g_openCameras.erase(g_openCameras.begin() + i);
             break;
         }
@@ -970,6 +990,9 @@ status_t qmmfCAMERA::qmmfStopSession() {
 
   CAM_INFO("%s:%s: Enter", TAG, __func__);
 
+  /* ask the publisher of this camera to release all its frame reference*/
+  ICameraPublisher::releaseAllFrames(camera_id_);
+
 
   releaseAllFrames();
   /* check if any latest buffer is getting released after disabling session */
@@ -1171,7 +1194,7 @@ void qmmfCAMERA::qmmfTrackDataCB(uint32_t track_id, std::vector<BufferDescriptor
           recorder_.ReturnTrackBuffer(session_id_,track_id,buffers);
           release_new_frame_in_progress_flag_ = false;
       }else{
-		  CAM_DBG("ResultCB : Frame# = %lld  A_TS = %lld Exp_t =  %lld \n",meta_frame_number, \
+		  CAM_DBG("ResultCB : Frame# = %u  A_TS = %lld Exp_t =  %lld \n",meta_frame_number, \
 						 result.find(ANDROID_SENSOR_TIMESTAMP).data.i64[0] , \
                                                  result.find(ANDROID_SENSOR_EXPOSURE_TIME).data.i64[0]);
           /* Here the assumption is that each callback returns only buffer in the BufferDescriptor*/

@@ -1,4 +1,4 @@
-/* Copyright (c) 2015-2017 The Linux Foundataion. All rights reserved.
+/* Copyright (c) 2015-2018 The Linux Foundation. All rights reserved.
  *
  * Redistribution and use in source and binary forms, with or without
  * modification, are permitted provided that the following conditions are
@@ -58,7 +58,7 @@ inline static QMMFCameraParams* params_cast(void *priv)
 int CameraParams::writeObject(std::ostream& ps) const
 
 {
-	CAM_PRINT("%s API is deprecated for this target \n",__func__);
+	CAM_ERR("%s API is deprecated for this target \n",__func__);
     return EXIT_FAILURE;
 }
 
@@ -225,13 +225,13 @@ ImageSize CameraParams::getPictureSize() const
 ImageSize CameraParams::getPictureThumbNailSize() const
 {
     ImageSize size;
-	CAM_PRINT("%s API is not supported for this target \n",__func__);
+	CAM_ERR("%s API is not supported for this target \n",__func__);
     return size;
 }
 
 void CameraParams::setPictureThumbNailSize(const ImageSize& size)
 {
-	CAM_PRINT("%s API is not supported for this target \n",__func__);
+	CAM_ERR("%s API is not supported for this target \n",__func__);
 }
 
 int CameraParams::commit()
@@ -243,13 +243,13 @@ int CameraParams::commit()
 string CameraParams::get(const string& key) const
 {
     string str;
-	CAM_PRINT("%s API is deprecated for this target \n",__func__);
+	CAM_ERR("%s API is deprecated for this target \n",__func__);
     return str;
 }
 
 void CameraParams::set(const string& key, const string& value)
 {
-	//CAM_PRINT("%s API is deprecated for this target \n",__func__);
+	//CAM_ERR("%s API is deprecated for this target \n",__func__);
     return;
 }
 
@@ -648,7 +648,7 @@ Range CameraParams::getSupportedSharpness() const
 
 int CameraParams::getSharpness() const
 {
-    int32_t strength;
+    int32_t strength = 0;
 
       params_cast(priv_)->mutexLock();
 	 /* Can do some camera params initialization here */
@@ -698,20 +698,20 @@ void CameraParams::setSharpness(int value)
 Range CameraParams::getSupportedBrightness() const
 {
     Range range;
-	CAM_PRINT("%s API is deprecated for this target \n",__func__);
+	CAM_ERR("%s API is deprecated for this target \n",__func__);
     return range;
 }
 
 int CameraParams::getBrightness() const
 {
-	CAM_PRINT("%s API is deprecated for this target \n",__func__);
+	CAM_ERR("%s API is deprecated for this target \n",__func__);
     return EXIT_FAILURE;
 
 }
 
 void CameraParams::setBrightness(int value)
 {
-	CAM_PRINT("%s API is deprecated for this target \n",__func__);
+	CAM_ERR("%s API is deprecated for this target \n",__func__);
 	return;
 }
 
@@ -751,7 +751,7 @@ string CameraParams::getToneMapMode() const
 		auto it = camToneMapModeEnum2StringMap.find(tonemap_mode);
 		if (it != camToneMapModeEnum2StringMap.end()) {
 			str = it->second;
-			CAM_ERR("%s:%s:%d Get ToneMap mode : %d - %s   \n",TAG,__func__,__LINE__,tonemap_mode,str.c_str());
+            CAM_DBG("%s:%s:%d Get ToneMap mode : %d - %s   \n",TAG,__func__,__LINE__,tonemap_mode,str.c_str());
 		}else{
 			CAM_ERR("%s:%d Unknown ToneMap mode: %d \n",__func__,__LINE__,tonemap_mode);
 		}
@@ -784,18 +784,18 @@ void CameraParams::setToneMapMode(const string& value)
 Range CameraParams::getSupportedContrast() const
 {
     Range range;
-	CAM_PRINT("%s API is deprecated for this target \n",__func__);
+	CAM_ERR("%s API is deprecated for this target \n",__func__);
     return range;
 }
 int CameraParams::getContrast() const
 {
-	CAM_PRINT("%s API is deprecated for this target \n",__func__);
+	CAM_ERR("%s API is deprecated for this target \n",__func__);
 	return EXIT_FAILURE;
 }
 
 void CameraParams::setContrast(int value)
 {
-	CAM_PRINT("%s API is deprecated for this target \n",__func__);
+	CAM_ERR("%s API is deprecated for this target \n",__func__);
 }
 
 Tonemap_RBG CameraParams::getContrastTone() const
@@ -1120,7 +1120,7 @@ void CameraParams::setVideoFPS(VideoFPS value)
 string CameraParams::toString() const
 {
     string tempReturn;
-	CAM_PRINT("%s API is deprecated for this target \n",__func__);
+	CAM_ERR("%s API is deprecated for this target \n",__func__);
     return tempReturn;
 }
 
@@ -1277,7 +1277,7 @@ Range64 CameraParams::getManualExposureRange(ImageSize size, int fps){
 	if (entry.count >= 2) {
 		range.min = entry.data.i64[0];
 		range.max = entry.data.i64[1];
-		CAM_DBG("%s:%d ANDROID_SENSOR_INFO_EXPOSURE_TIME_RANGE min = %lld , max = %lld \n",__func__,__LINE__, range.min,range.max]);
+		CAM_DBG("%s:%d ANDROID_SENSOR_INFO_EXPOSURE_TIME_RANGE min = %lld , max = %lld \n",__func__,__LINE__, range.min,range.max);
 	}else{
 		CAM_ERR("%s:%d ANDROID_SENSOR_INFO_EXPOSURE_TIME_RANGE does not exist \n",__func__,__LINE__);
 	}
@@ -1298,7 +1298,7 @@ Range CameraParams::getManualGainRange(ImageSize size, int fps){
 	if (entry.count >= 2) {
 		range.min = entry.data.i32[0];
 		range.max = entry.data.i32[1];
-		CAM_DBG("%s:%d ANDROID_SENSOR_INFO_SENSITIVITY_RANGE min = %lld , max = %lld \n",__func__,__LINE__, range.min,range.max]);
+		CAM_DBG("%s:%d ANDROID_SENSOR_INFO_SENSITIVITY_RANGE min = %d , max = %d \n",__func__,__LINE__, range.min,range.max);
 	}else{
 		CAM_ERR("%s:%d ANDROID_SENSOR_INFO_SENSITIVITY_RANGE does not exist \n",__func__,__LINE__);
 	}
@@ -1308,23 +1308,23 @@ Range CameraParams::getManualGainRange(ImageSize size, int fps){
 
 void CameraParams::setVerticalFlip(bool value)
 {
-	CAM_PRINT("%s API is deprecated for this target \n",__func__);
+	CAM_ERR("%s API is deprecated for this target \n",__func__);
 }
 
 void CameraParams::setHorizontalMirror(bool value)
 {
-	CAM_PRINT("%s API is deprecated for this target \n",__func__);
+	CAM_ERR("%s API is deprecated for this target \n",__func__);
 }
 
 void CameraParams::setAntibanding(const string& value)
 {
-    CAM_PRINT("%s API is not available for this target \n",__func__);
+    CAM_ERR("%s API is not available for this target \n",__func__);
     return;
 }
 
 void CameraParams::setStatsLoggingMask(int value)
 {
-	CAM_PRINT("%s API is deprecated for this target \n",__func__);
+	CAM_ERR("%s API is deprecated for this target \n",__func__);
 }
 
 uint64_t CameraParams::getFrameExposureTime(ICameraFrame* frame)
