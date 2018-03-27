@@ -198,6 +198,7 @@ private:
     bool isPicDone;
 
     int printCapabilities();
+    void setSnapshotParameters();
     int setParameters();
     int takePicture(uint32_t num_images = 1);
     int setFPSindex(TestConfig& cfg, int &pFpsIdx, int &vFpsIdx);
@@ -757,6 +758,63 @@ int CameraTest::setFPSindex(TestConfig & cfg, int &pFpsIdx, int &vFpsIdx)
     }
     return rc;
 }
+
+void CameraTest::setSnapshotParameters()
+{
+    size_t index;
+    vector<ImageSize> supportedSnapshotSizes;
+
+    if (config_.snapshotFormat == RAW_FORMAT) {
+        printf("Setting snapshot format : raw \n");
+        #if defined(_HAL3_CAMERA_)
+            params_.setPictureFormat(FORMAT_RAW10);
+        #else
+            params_.setPictureFormat("bayer-mipi-10bggr");
+            params_.set("raw-size", "640x480");
+        #endif
+        printf("raw picture size: %s\n", caps_.rawSize.c_str());
+        supportedSnapshotSizes = caps_.rawPicSizes;
+    } else {
+        printf("Setting snapshot format : jpeg \n");
+        #if defined(_HAL3_CAMERA_)
+            params_.setPictureFormat(FORMAT_JPEG);
+        #else
+            //Default is jpeg
+        #endif
+        supportedSnapshotSizes = caps_.picSizes;
+    }
+
+    // Check requested snapshot resolution is supported for requested format
+    if (config_.picSize.width == 99999 && config_.picSize.height == 99999 ) {
+        if (supportedSnapshotSizes.size() == 0) {
+            printf("Error: No snapshot resolution found for requested format \n");
+            exit(1);
+        }
+        picSize_ = supportedSnapshotSizes[0];
+    } else {
+        for ( index = 0 ; index < supportedSnapshotSizes.size() ; index++) {
+            if ( config_.picSize.width == supportedSnapshotSizes[index].width
+                && config_.picSize.height == supportedSnapshotSizes[index].height)
+            {
+                picSize_ = supportedSnapshotSizes[index];
+                break;
+            }
+        }
+        if ( index >= supportedSnapshotSizes.size() ) {
+            printf("Error: Snapshot resolution %d x %d not supported for requested format \n"
+                ,config_.picSize.width,config_.picSize.height);
+            exit(1);
+        }
+    }
+
+    params_.setPictureSize(picSize_);
+    printf("Setting snapshot size : %d x %d \n", picSize_.width, picSize_.height );
+
+    if (config_.snapshotFormat == JPEG_FORMAT) {
+        params_.setPictureThumbNailSize(picSize_);
+    }
+}
+
 /**
  *  FUNCTION : setParameters
  *
@@ -777,11 +835,9 @@ int CameraTest::setFPSindex(TestConfig & cfg, int &pFpsIdx, int &vFpsIdx)
  *  */
 int CameraTest::setParameters()
 {
-    size_t index;
     int focusModeIdx = 0;
     int pFpsIdx = 3;
     int vFpsIdx = 3;
-    vector<ImageSize> supportedSnapshotSizes;
 #if defined(_HAL3_CAMERA_)
     Tonemap_RBG tonemapCurves;
 #endif
@@ -799,12 +855,14 @@ int CameraTest::setParameters()
                 #if defined(_HAL3_CAMERA_)
                     params_.setPreviewFormat(FORMAT_RAW10);
                 #else
-                    params_.set("preview-format", "bayer-rggb");
-                    params_.set("picture-format", "bayer-mipi-10gbrg");
+                    params_.setPreviewFormat("bayer-rggb");
+                    params_.setPictureFormat("bayer-mipi-10gbrg");
                     params_.set("raw-size", "640x480");
                 #endif
+            } else if (config_.outputFormat == YUV_FORMAT) {
+                setSnapshotParameters();
             }
-        break;
+            break;
         case CAM_FUNC_TOF:
             if (config_.outputFormat == RAW_FORMAT) {
                 /* Do not turn on videostream for tof camera in RAW format */
@@ -813,7 +871,7 @@ int CameraTest::setParameters()
                 #if defined(_HAL3_CAMERA_)
                     params_.setPreviewFormat(FORMAT_RAW12);
                 #else
-                    params_.set("preview-format", "bayer-mipi-12bggr");
+                    params_.setPreviewFormat("bayer-mipi-12bggr");
                     params_.set("raw-size", "224x172");
                 #endif
             }
@@ -826,8 +884,8 @@ int CameraTest::setParameters()
                 #if defined(_HAL3_CAMERA_)
                     params_.setPreviewFormat(FORMAT_RAW10);
                 #else
-                    params_.set("preview-format", "bayer-rggb");
-                    params_.set("picture-format", "bayer-mipi-10gbrg");
+                    params_.setPreviewFormat("bayer-rggb");
+                    params_.setPictureFormat("bayer-mipi-10gbrg");
                     params_.set("raw-size", "640x480");
                 #endif
             }
@@ -840,8 +898,8 @@ int CameraTest::setParameters()
                 #if defined(_HAL3_CAMERA_)
                     params_.setPreviewFormat(FORMAT_RAW10);
                 #else
-                    params_.set("preview-format", "bayer-rggb");
-                    params_.set("picture-format", "bayer-mipi-10gbrg");
+                    params_.setPreviewFormat("bayer-rggb");
+                    params_.setPictureFormat("bayer-mipi-10gbrg");
                     params_.set("raw-size", "640x480");
                 #endif
               }
@@ -850,56 +908,9 @@ int CameraTest::setParameters()
                 break;
          case CAM_FUNC_HIRES:
             {
-                if (config_.snapshotFormat == RAW_FORMAT) {
-                    printf("Setting snapshot format : raw \n");
-                    #if defined(_HAL3_CAMERA_)
-                        params_.setPictureFormat(FORMAT_RAW10);
-                    #else
-                        params_.set("picture-format","bayer-mipi-10bggr");
-                    #endif
-                    printf("raw picture size: %s\n", caps_.rawSize.c_str());
-                    supportedSnapshotSizes = caps_.rawPicSizes;
-                } else {
-                    printf("Setting snapshot format : jpeg \n");
-                    #if defined(_HAL3_CAMERA_)
-                        params_.setPictureFormat(FORMAT_JPEG);
-                    #else
-                        //Default is jpeg
-                    #endif
-                    supportedSnapshotSizes = caps_.picSizes;
-                }
-
-                // Check requested snapshot resolution is supported for requested format
-                if (config_.picSize.width == 99999 && config_.picSize.height == 99999 ) {
-                    if (supportedSnapshotSizes.size() == 0) {
-                        printf("Error: No snapshot resolution found for requested format \n");
-                        exit(1);
-                    }
-                    picSize_ = supportedSnapshotSizes[0];
-                } else {
-                    for ( index = 0 ; index < supportedSnapshotSizes.size() ; index++) {
-                        if ( config_.picSize.width == supportedSnapshotSizes[index].width
-                             && config_.picSize.height == supportedSnapshotSizes[index].height)
-                        {
-                            picSize_ = supportedSnapshotSizes[index];
-                            break;
-                        }
-                    }
-                    if ( index >= supportedSnapshotSizes.size() ) {
-                        printf("Error: Snapshot resolution %d x %d not supported for requested format \n"
-                                ,config_.picSize.width,config_.picSize.height);
-                        exit(1);
-                    }
-                }
-
-                params_.setPictureSize(picSize_);
-                printf("Setting snapshot size : %d x %d \n", picSize_.width, picSize_.height );
-
-                if (config_.snapshotFormat == JPEG_FORMAT) {
-                    params_.setPictureThumbNailSize(picSize_);
-                }
-
+                setSnapshotParameters();
                 printf("%s:%d \n",__func__,__LINE__);
+
                 for (size_t i = 0; i < caps_.focusModes.size(); i++) {
                        //printf("inside for loop:%d:%s \n",caps_.focusModes.size(),caps_.focusModes[i].c_str());
                        if(strcmp(caps_.focusModes[i].c_str(),config_.focusModeStr.c_str()) == 0){
@@ -1098,9 +1109,16 @@ int CameraTest::run()
     {
         case CAM_FUNC_TRACKING:
             {
-                 params_.setManualExposure(config_.exposureValue);
-                 params_.setManualGain(config_.gainValue);
-                 printf("Setting exposure value =  %d , gain value = %d \n", config_.exposureValue, config_.gainValue );
+                 if (config_.outputFormat == RAW_FORMAT) {
+                     params_.setManualExposure(config_.exposureValue);
+                     params_.setManualGain(config_.gainValue);
+                     printf("Setting exposure value =  %d , gain value = %d \n", config_.exposureValue, config_.gainValue );
+                 } else if (config_.outputFormat == YUV_FORMAT) {
+                    params_.setExposureTime(config_.expTimeValue);
+                    params_.setISO(config_.isoMode);
+                    printf("Setting exposure time value = %s , iso value = %s\n",
+                        config_.expTimeValue.c_str(), config_.isoMode.c_str());
+                 }
             }
             break;
         case CAM_FUNC_TOF:
