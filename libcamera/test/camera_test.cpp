@@ -138,7 +138,8 @@ struct TestConfig
     ImageSize pSize;
     ImageSize vSize;
     ImageSize picSize;
-    int fps;
+    int maxFps;
+    bool fixedFps;
     AppLoglevel logLevel;
     int storagePath;
     int statsLogMask;
@@ -265,8 +266,8 @@ int CameraTest::initialize(int camId)
     caps_.videoFpsValues = params_.getSupportedVideoFps();
     caps_.previewFormats = params_.getSupportedPreviewFormats();
     caps_.rawSize = params_.get("raw-size");
-    caps_.exposureRange = params_.getManualExposureRange(config_.pSize, config_.fps);
-    caps_.gainRange = params_.getManualGainRange(config_.pSize, config_.fps);
+    caps_.exposureRange = params_.getManualExposureRange(config_.pSize, config_.maxFps);
+    caps_.gainRange = params_.getManualGainRange(config_.pSize, config_.maxFps);
     return 0;
 }
 
@@ -616,8 +617,8 @@ const char usageStr[] =
     "  -E <value>      set exposure time (unit ms) manual control\n"
     "                     min - 1\n"
     "                     max - 1000\n"
-    "  -r <value>      set fps value      (Enter supported fps for requested resolution) \n"
-    "                    -  30 (default)\n"
+    "  -r <value>      set fixed fps value  (Enter supported fps for requested resolution) \n"
+    "                    -  30 (Default)\n"
     "                    -  60 \n"
     "                    -  90 \n"
     "  -o <value>      Output format\n"
@@ -705,18 +706,22 @@ int CameraTest::setFPSindex(TestConfig & cfg, int &pFpsIdx, int &vFpsIdx)
     int defaultVideoFPSIndex = -1;
     size_t i;
     int rc = 0;
-    int preview_fps = cfg.fps;
+    int preview_fps = cfg.maxFps;
     if (cfg.testVideo == true) {
         preview_fps = DEFAULT_CAMERA_FPS;
     }
     for (i = 0; i < caps_.previewFpsRanges.size(); i++) {
-        printf("caps_.previewFpsRanges[i] %d, preview_fps %d\n", caps_.previewFpsRanges[i].max/1000, preview_fps);
-        if (  (caps_.previewFpsRanges[i].max)/1000 == preview_fps )
+        printf("caps_.previewFpsRanges[%d] %f - %f, preview_fps %d\n",
+            i, caps_.previewFpsRanges[i].min/1000.0, caps_.previewFpsRanges[i].max/1000.0, preview_fps);
+        if ( (caps_.previewFpsRanges[i].max)/1000 == preview_fps &&
+            caps_.previewFpsRanges[i].max == caps_.previewFpsRanges[i].min &&
+            cfg.fixedFps == true )
         {
             pFpsIdx = i;
             break;
         }
-        if ( (caps_.previewFpsRanges[i].max)/1000 == DEFAULT_CAMERA_FPS )
+        if ( ((caps_.previewFpsRanges[i].max)/1000 == DEFAULT_CAMERA_FPS) &&
+            (caps_.previewFpsRanges[i].max != caps_.previewFpsRanges[i].min))
         {
             defaultPrevFPSIndex = i;
         }
@@ -734,8 +739,8 @@ int CameraTest::setFPSindex(TestConfig & cfg, int &pFpsIdx, int &vFpsIdx)
     }
 
     for (i = 0; i < caps_.videoFpsValues.size(); i++) {
-        printf("caps_.videoFpsValues[i] %d, video fps %d\n", caps_.videoFpsValues[i], cfg.fps);
-        if ( cfg.fps == 30 * caps_.videoFpsValues[i])
+        printf("caps_.videoFpsValues[%d] %d, video fps %d\n", i, caps_.videoFpsValues[i], cfg.maxFps);
+        if ( cfg.maxFps == 30 * caps_.videoFpsValues[i])
         {
             vFpsIdx = i;
             break;
@@ -1099,7 +1104,7 @@ int CameraTest::run()
 
 
     /* starts the preview stream. At every preview frame onPreviewFrame( ) callback is invoked */
-    if ((config_.fps <= DEFAULT_CAMERA_FPS) || (config_.testVideo == false)) {
+    if ((config_.maxFps <= DEFAULT_CAMERA_FPS) || (config_.testVideo == false)) {
         printf("start preview\n");
         camera_->startPreview();
     }
@@ -1241,7 +1246,8 @@ static int setDefaultConfig(TestConfig &cfg) {
     cfg.exposureValue = DEFAULT_EXPOSURE_VALUE;  /* Default exposure value */
     cfg.gainValue = DEFAULT_GAIN_VALUE;  /* Default gain value */
     cfg.expTimeValue = DEFAULT_EXPOSURE_TIME_VALUE;
-    cfg.fps = DEFAULT_CAMERA_FPS;
+    cfg.maxFps = DEFAULT_CAMERA_FPS;
+    cfg.fixedFps = false;
     cfg.logLevel = CAM_LOG_DEBUG;
     cfg.snapshotFormat = JPEG_FORMAT;
     cfg.statsLogMask = STATS_NO_LOG;
@@ -1447,11 +1453,13 @@ static TestConfig parseCommandline(int argc, char* argv[])
             }
             break;
         case 'r':
-            cfg.fps = atoi(optarg);
-            if (!( cfg.fps == 15 || cfg.fps == 30 || cfg.fps == 60 || cfg.fps == 90 || cfg.fps == 120)) {
-                cfg.fps = DEFAULT_CAMERA_FPS;
-                printf("Invalid fps values. Using default = %d ", cfg.fps);
+            cfg.maxFps = atoi(optarg);
+            cfg.fixedFps = true;
+            if (!( cfg.maxFps == 15 || cfg.maxFps == 30 || cfg.maxFps == 60 || cfg.maxFps == 90 || cfg.maxFps == 120)) {
+                cfg.maxFps = DEFAULT_CAMERA_FPS;
+                printf("Invalid fps values. Using default = %d ", cfg.maxFps);
             }
+
             break;
         case 'o':
             outputFormat = atoi(optarg);
