@@ -124,7 +124,7 @@ enum AppLoglevel {
 */
 struct TestConfig
 {
-    bool dumpFrames;
+    uint32_t dumpInterval;
     bool infoMode;
     bool testSnapshot;
     bool testVideo;
@@ -372,7 +372,7 @@ void CameraTest::onPreviewFrame(ICameraFrame* frame)
     static uint32_t printOnceCompletedflag=false;
 #endif
 
-    if (pFrameCount_ > 0 && pFrameCount_ % 30 == 0) {
+    if (pFrameCount_ > 0 && config_.dumpInterval > 0 && pFrameCount_ % config_.dumpInterval == 0) {
         char name[MAX_BUF_SIZE];
         
         if ( config_.outputFormat == RAW_FORMAT )
@@ -392,9 +392,7 @@ void CameraTest::onPreviewFrame(ICameraFrame* frame)
                  pSize_.width, pSize_.height, pFrameCount_,frame->timeStamp,getStringFromEnum(config_.func).c_str());
         }
 
-        if (config_.dumpFrames == true) {
-            dumpToFile(frame->data, frame->size, name, frame->timeStamp);
-        }
+        dumpToFile(frame->data, frame->size, name, frame->timeStamp);
 #if defined(_HAL3_CAMERA_)
         if ( !printOnceCompletedflag ){
                 printf("%s:%d F_ts = %lld skew = %lld , Readout ts = %lld , duration = %lld\n",__func__,__LINE__,  \
@@ -460,7 +458,7 @@ void CameraTest::onVideoFrame(ICameraFrame* frame)
     vFrameCount_++;
     vTimeStampPrev_  = frame->timeStamp;
 
-    if (vFrameCount_ > 0 && vFrameCount_ % 30 == 0) {
+    if (vFrameCount_ > 0 && config_.dumpInterval > 0 && vFrameCount_ % config_.dumpInterval == 0) {
         char name[MAX_BUF_SIZE];
         if(config_.storagePath ==1){
                snprintf(name, MAX_BUF_SIZE, QCAMERA_DUMP_LOCATION "V_%dx%d_%04d_%llu_%s.yuv",
@@ -468,9 +466,8 @@ void CameraTest::onVideoFrame(ICameraFrame* frame)
         }else
                snprintf(name, MAX_BUF_SIZE, "V_%dx%d_%04d_%llu_%s.yuv",
                       vSize_.width, vSize_.height, vFrameCount_,frame->timeStamp,getStringFromEnum(config_.func).c_str());
-        if (config_.dumpFrames == true) {
-               dumpToFile(frame->data, frame->size, name, frame->timeStamp);
-        }
+
+        dumpToFile(frame->data, frame->size, name, frame->timeStamp);
         //printf("Video FPS = %.2f\n", vFpsAvg_);
     }
 
@@ -567,7 +564,11 @@ const char usageStr[] =
     "usage: camera-test [options]\n"
     "\n"
     "  -t <duration>   capture duration in seconds [10]\n"
-    "  -d              dump frames\n"
+    "  -d              the interval number for dumping frames\n"
+    "                    - 1  : dump every frame \n"
+    "                    - 2  : dump per 2 frames\n"
+    "                    ...                     \n"
+    "                    - 30 : dump per 30 frames (Default)\n"
     "  -i              info mode\n"
     "                    - print camera capabilities\n"
     "                    - streaming will not be started\n"
@@ -1238,7 +1239,7 @@ del_camera:
 static int setDefaultConfig(TestConfig &cfg) {
 
     cfg.outputFormat = YUV_FORMAT;
-    cfg.dumpFrames = false;
+    cfg.dumpInterval = 0;
     cfg.runTime = 10;
     cfg.infoMode = false;
     cfg.testVideo = true;
@@ -1315,7 +1316,7 @@ static TestConfig parseCommandline(int argc, char* argv[])
     int c;
     int outputFormat;
 
-    while ((c = getopt(argc, argv, "hdt:io:e:g:p:v:s:f:r:V:j:S:u:P:b:A:W:E:I:N:C")) != -1) {
+    while ((c = getopt(argc, argv, "hd:t:io:e:g:p:v:s:f:r:V:j:S:u:P:b:A:W:E:I:N:C")) != -1) {
         switch (c) {
         case 'f':
             {
@@ -1344,12 +1345,12 @@ static TestConfig parseCommandline(int argc, char* argv[])
     setDefaultConfig(cfg);
 
     optind = 1;
-    while ((c = getopt(argc, argv, "hdt:io:e:g:p:v:s:f:r:V:j:S:u:P:b:A:W:E:I:N:C")) != -1) {
+    while ((c = getopt(argc, argv, "hd:t:io:e:g:p:v:s:f:r:V:j:S:u:P:b:A:W:E:I:N:C")) != -1) {
         switch (c) {
         case 't':
             cfg.runTime = atoi(optarg);
             break;
-         case 'p':
+        case 'p':
             {
                 string str(optarg);
                 if (str == "4k") {
@@ -1401,7 +1402,7 @@ static TestConfig parseCommandline(int argc, char* argv[])
         case 'b':
             cfg.num_images = atoi(optarg);
             break;
-       case 's':
+        case 's':
             {
                 string str(optarg);
                 if (str == "MAX") {
@@ -1426,12 +1427,20 @@ static TestConfig parseCommandline(int argc, char* argv[])
                 break;
             }
         case 'd':
-            cfg.dumpFrames = true;
-            break;
+            {
+                uint32_t interval = atoi(optarg);
+                if (interval > 0) {
+                    cfg.dumpInterval = interval;
+                } else {
+                    cfg.dumpInterval = 30;
+                }
+                printf("dump interval = %d\n", cfg.dumpInterval);
+                break;
+            }
         case 'i':
             cfg.infoMode = true;
             break;
-        case  'e':
+        case 'e':
             cfg.exposureValue =  atoi(optarg);
             if (cfg.exposureValue < MIN_EXPOSURE_VALUE || cfg.exposureValue > MAX_EXPOSURE_VALUE) {
                 printf("Invalid exposure value. Using default\n");
