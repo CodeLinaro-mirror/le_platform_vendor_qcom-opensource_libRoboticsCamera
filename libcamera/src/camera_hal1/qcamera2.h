@@ -78,6 +78,8 @@ class QCamera2 : public ICameraDevice
     bool isPreviewRequested_;
     static bool isPreviewRunning_;
     static bool isVideoRunning_;
+    static bool is_preview_stop_requested;
+    static bool is_video_stop_requested;
 
     static int msg_to_stream(int32_t msg_type);
 
