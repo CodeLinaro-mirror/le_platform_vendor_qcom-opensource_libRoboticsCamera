@@ -618,6 +618,8 @@ Range64 CameraParams::getManualExposureRange(ImageSize size, int fps){
 	Range64 range;
     range.min = 0, range.max = 0, range.step = 0;
     char buffer[256];
+    if(params_cast(priv_)->get(KEY_QC_EXPOSURE_CTRL_INFO) == NULL)
+        return range;
     const string str(params_cast(priv_)->get(KEY_QC_EXPOSURE_CTRL_INFO));
     CAM_INFO("%s, string: %s\n", __func__, str.c_str());
 
@@ -645,6 +647,8 @@ Range CameraParams::getManualGainRange(ImageSize size, int fps){
     range.min = 0, range.max = 0, range.step = 0;
 
     char buffer[256];
+    if(params_cast(priv_)->get(KEY_QC_EXPOSURE_CTRL_INFO) == NULL)
+        return range;
     const string str(params_cast(priv_)->get(KEY_QC_EXPOSURE_CTRL_INFO));
     CAM_INFO("%s, string: %s\n", __func__, str.c_str());
     snprintf(buffer, sizeof(buffer), "%dx%d", size.width, size.height);
