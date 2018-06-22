@@ -61,6 +61,9 @@ enum stream_type{
 static pthread_mutex_t streamMutex[STREAM_NUM];
 bool QCamera2::isVideoRunning_ = false;
 bool QCamera2::isPreviewRunning_ = false;
+bool QCamera2::is_video_stop_requested = false;
+bool QCamera2::is_preview_stop_requested = false;
+
 
 static vector<int> g_openCameras;
 
@@ -379,10 +382,12 @@ void QCamera2::data_callback(int32_t msg_type,
     }
 
     pthread_mutex_lock(&streamMutex[msg_to_stream(msg_type)]);
-    if (((CAMERA_MSG_PREVIEW_FRAME == msg_type) ||
+    if ((((CAMERA_MSG_PREVIEW_FRAME == msg_type) ||
         (CAMERA_MSG_PREVIEW_METADATA == msg_type)) && (!isPreviewRunning_))
+        || is_preview_stop_requested)
         goto exit;
-    if ((CAMERA_MSG_VIDEO_FRAME == msg_type) && (!isVideoRunning_))
+    if (((CAMERA_MSG_VIDEO_FRAME == msg_type) && (!isVideoRunning_))
+        || is_video_stop_requested)
         goto exit;
     /* notify each listener */
     for (size_t i=0; i < me->listeners_.size(); i++) {
@@ -404,10 +409,12 @@ void QCamera2::data_timestamp_callback(int64_t timestamp, int32_t msg_type,
     }
 
     pthread_mutex_lock(&streamMutex[msg_to_stream(msg_type)]);
-    if (((CAMERA_MSG_PREVIEW_FRAME == msg_type) ||
+    if ((((CAMERA_MSG_PREVIEW_FRAME == msg_type) ||
         (CAMERA_MSG_PREVIEW_METADATA == msg_type)) && (!isPreviewRunning_))
+        || is_preview_stop_requested)
         goto exit;
-    if ((CAMERA_MSG_VIDEO_FRAME == msg_type) && (!isVideoRunning_))
+    if (((CAMERA_MSG_VIDEO_FRAME == msg_type) && (!isVideoRunning_))
+        || is_video_stop_requested)
         goto exit;
     /* notify each listener */
     for (size_t i=0; i < me->listeners_.size(); i++) {
@@ -509,6 +516,7 @@ int QCamera2::startPreview()
         return -1;
     }
     isPreviewRequested_ = true;
+    is_preview_stop_requested = false;
     dev_->ops->enable_msg_type(dev_, CAMERA_MSG_PREVIEW_FRAME);
     dev_->ops->enable_msg_type(dev_, CAMERA_MSG_PREVIEW_METADATA);
     if (isPreviewRunning_ == false) {
@@ -536,13 +544,14 @@ void QCamera2::stopPreview()
 {
     pthread_mutex_lock(&streamMutex[msg_to_stream(CAMERA_MSG_PREVIEW_FRAME)]);
     isPreviewRequested_ = false;
+    is_preview_stop_requested = true;
     dev_->ops->disable_msg_type(dev_, CAMERA_MSG_PREVIEW_METADATA);
     dev_->ops->disable_msg_type(dev_, CAMERA_MSG_PREVIEW_FRAME);
     /* stop preview only if video is not running */
     if (isPreviewRunning_ == true && isVideoRunning_ == false) {
+        ICameraPublisher::releaseAllFrames(id_, CAMERA_PUBLISHER_PREVIEW_FRAME);
         dev_->ops->stop_preview(dev_);
         isPreviewRunning_ = false;
-        ICameraPublisher::releaseAllFrames(id_, CAMERA_PUBLISHER_PREVIEW_FRAME);
     }
     pthread_mutex_unlock(&streamMutex[msg_to_stream(CAMERA_MSG_PREVIEW_FRAME)]);
 }
@@ -552,6 +561,7 @@ int QCamera2::startRecording()
     int rc=0;
     /* start preview internally */
     pthread_mutex_lock(&streamMutex[msg_to_stream(CAMERA_MSG_VIDEO_FRAME)]);
+    is_video_stop_requested = false;
     if (isPreviewRunning_ == false) {
         rc = dev_->ops->start_preview(dev_);
         if (rc != 0) {
@@ -572,14 +582,15 @@ bail:
 void QCamera2::stopRecording()
 {
     pthread_mutex_lock(&streamMutex[msg_to_stream(CAMERA_MSG_VIDEO_FRAME)]);
+    is_video_stop_requested = true;
     dev_->ops->disable_msg_type(dev_, CAMERA_MSG_VIDEO_FRAME);
-    dev_->ops->stop_recording(dev_);
     ICameraPublisher::releaseAllFrames(id_, CAMERA_PUBLISHER_VIDEO_FRAME);
+    dev_->ops->stop_recording(dev_);
     isVideoRunning_ = false;
     /* stop preview if it is not requested */
     if (isPreviewRequested_ == false && isPreviewRunning_ == true) {
-        dev_->ops->stop_preview(dev_);
         ICameraPublisher::releaseAllFrames(id_, CAMERA_PUBLISHER_PREVIEW_FRAME);
+        dev_->ops->stop_preview(dev_);
     }
     pthread_mutex_unlock(&streamMutex[msg_to_stream(CAMERA_MSG_VIDEO_FRAME)]);
 }
