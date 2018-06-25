@@ -687,48 +687,6 @@ static inline void printUsageExit(int code)
     exit(code);
 }
 
-static void setDefaultSize(TestConfig &cfg) {
-
-    switch (cfg.func) {
-    case CAM_FUNC_TRACKING:
-        cfg.pSize   = VGASize;
-        cfg.vSize   = VGASize;
-        cfg.picSize   = VGASize;
-        cfg.outputFormat = RAW_FORMAT;
-        break;
-    case CAM_FUNC_TOF:
-        cfg.pSize   = TOF_1_PHASE_SIZE;
-        cfg.vSize   = TOF_1_PHASE_SIZE;
-        cfg.picSize = TOF_1_PHASE_SIZE;
-        cfg.outputFormat = RAW_FORMAT;
-        break;
-    case CAM_FUNC_RIGHT_SENSOR:
-        cfg.pSize   = VGASize;
-        cfg.vSize   = VGASize;
-        cfg.picSize   = VGASize;
-        break;
-    case CAM_FUNC_LEFT_SENSOR:
-        cfg.pSize   = VGASize;
-        cfg.vSize   = VGASize;
-        cfg.picSize   = VGASize;
-        break;
-    case CAM_FUNC_STEREO:
-        cfg.pSize = stereoVGASize;
-        cfg.vSize  = stereoVGASize;
-        cfg.picSize  = stereoVGASize;
-        break;
-    case CAM_FUNC_HIRES:
-        cfg.pSize = FHDSize;
-        cfg.vSize = HDSize;
-        cfg.picSize = FHDSize;
-        break;
-    default:
-        printf("invalid sensor function \n");
-        break;
-    }
-    return;
-}
-
 /**
  * FUNCTION: setFPSindex
  *
@@ -845,6 +803,12 @@ int CameraTest::setParameters()
                     params_.set("picture-format", "bayer-mipi-10gbrg");
                     params_.set("raw-size", "640x480");
                 #endif
+            }
+            if (config_.snapshotFormat == JPEG_FORMAT) {
+                params_.setPictureSize(picSize_);
+                params_.setPictureThumbNailSize(picSize_);
+                printf("Setting snapshotFormat = JPEG_FORMAT for tracking camera %d x %d \n",
+                       picSize_.width,picSize_.height);
             }
         break;
         case CAM_FUNC_TOF:
@@ -1072,8 +1036,6 @@ int CameraTest::run()
         printf("No cameras found.\n");
         return EXIT_FAILURE;
     }
-
-	setDefaultSize(config_);
 
     int camId = -1;
     if (config_.func < CAM_FUNC_MAX){
