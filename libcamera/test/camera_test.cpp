@@ -551,6 +551,7 @@ int CameraTest::printCapabilities()
 #define TOF_IRS_HEIGHT 172
 
 ImageSize UHDSize(3840,2160);
+ImageSize FIVEMegaSize(2592,1944);
 ImageSize FHDSize(1920,1080);
 ImageSize HDSize(1280,720);
 ImageSize VGASize(640,480);
@@ -598,6 +599,7 @@ const char usageStr[] =
     "  -s <size>       take pickture at set resolution ( disabled by default) \n"
     "                    - MAX            ( max picture resolution supported by sensor"            
     "                    - 4k             ( imx sensor only ) \n"
+    "                    - 5M                                 \n"
     "                    - 1080p          ( imx sensor only ) \n"
     "                    - 720p           ( imx sensor only ) \n"
     "                    - VGA            ( Max resolution of tracking camera and right sensor )\n"
@@ -874,7 +876,6 @@ int CameraTest::setParameters()
                     #endif
                     supportedSnapshotSizes = caps_.picSizes;
                 }
-
                 // Check requested snapshot resolution is supported for requested format
                 if (config_.picSize.width == 99999 && config_.picSize.height == 99999 ) {
                     if (supportedSnapshotSizes.size() == 0) {
@@ -1391,6 +1392,8 @@ static TestConfig parseCommandline(int argc, char* argv[])
                     cfg.picSize.width  = 99999;
                 } else if (str == "4k") {
                     cfg.picSize = UHDSize;
+                } else if (str == "5M") {
+                    cfg.picSize = FIVEMegaSize;
                 } else if (str == "1080p") {
                     cfg.picSize = FHDSize;
                 } else if (str == "720p") {

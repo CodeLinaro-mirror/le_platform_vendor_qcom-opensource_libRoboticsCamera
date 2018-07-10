@@ -269,9 +269,7 @@ vector<ImageSize> CameraParams::getSupportedPictureSizes(std::string format) con
 {
     Vector<Size> sizes;
     vector<ImageSize> imgSizes;
-    const char *sizeStr =
-        params_cast(priv_)->get(KEY_QC_SUPPORTED_LIVESNAPSHOT_SIZES);
-    parseSizesList(sizeStr, sizes);
+    params_cast(priv_)->getSupportedPictureSizes(sizes);//get(KEY_SUPPORTED_PICTURE_SIZES);
     imgSizes.resize(sizes.size());
 
     for(vector<Size>::size_type i=0; i<sizes.size(); i++) {
