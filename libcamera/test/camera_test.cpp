@@ -1225,7 +1225,7 @@ static int setDefaultConfig(TestConfig &cfg) {
     cfg.dumpFrames = false;
     cfg.runTime = 10;
     cfg.infoMode = false;
-    cfg.testVideo = true;
+    cfg.testVideo = false;
     cfg.testSnapshot = false;
     cfg.exposureValue = DEFAULT_EXPOSURE_VALUE;  /* Default exposure value */
     cfg.gainValue = DEFAULT_GAIN_VALUE;  /* Default gain value */
