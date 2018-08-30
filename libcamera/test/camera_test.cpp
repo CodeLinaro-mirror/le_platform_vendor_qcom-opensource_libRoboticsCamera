@@ -362,7 +362,22 @@ string getStringFromEnum(CamFunction e)
 void CameraTest::onPreviewFrame(ICameraFrame* frame)
 {
 
-    uint64_t diff = frame->timeStamp - pTimeStampPrev_;
+    uint64_t diff;
+    int ret;
+
+    ret = pthread_mutex_trylock(&mutexPicDone);
+    if(EBUSY == ret){
+        printf("taking picture, return\n");
+        return;
+    }else{
+        if(!isPicDone){
+            printf("is taking picture, return\n");
+            pthread_mutex_unlock(&mutexPicDone);
+            return;
+        }
+    }
+
+    diff = frame->timeStamp - pTimeStampPrev_;
     pFpsAvg_ = ((pFpsAvg_ * pFrameCount_) + (1e9 / diff)) / (pFrameCount_ + 1);
     pFrameCount_++;
     pTimeStampPrev_  = frame->timeStamp;
@@ -410,6 +425,7 @@ void CameraTest::onPreviewFrame(ICameraFrame* frame)
 
 #endif
     }
+    pthread_mutex_unlock(&mutexPicDone);
 }
 
 void CameraTest::onPictureFrame(ICameraFrame* frame)
