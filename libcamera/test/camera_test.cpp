@@ -387,7 +387,7 @@ void CameraTest::onPreviewFrame(ICameraFrame* frame)
 
     if (pFrameCount_ > 0 && pFrameCount_ % 30 == 0) {
         char name[MAX_BUF_SIZE];
-        
+
         if ( config_.outputFormat == RAW_FORMAT )
         {
             if(config_.storagePath ==1){
@@ -400,9 +400,12 @@ void CameraTest::onPreviewFrame(ICameraFrame* frame)
             if(config_.storagePath ==1){
                     snprintf(name, MAX_BUF_SIZE, QCAMERA_DUMP_LOCATION "P_%dx%d_%04d_%llu_%s.yuv",
                  pSize_.width, pSize_.height, pFrameCount_,frame->timeStamp,getStringFromEnum(config_.func).c_str());
-            }else
+            }else{
              snprintf(name, MAX_BUF_SIZE, "P_%dx%d_%04d_%llu_%s.yuv",
                  pSize_.width, pSize_.height, pFrameCount_,frame->timeStamp,getStringFromEnum(config_.func).c_str());
+            }
+
+            frame->size = (pSize_.width * pSize_.height * 3) / 2;
         }
 
         if (config_.dumpFrames == true) {
